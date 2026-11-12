@@ -300,6 +300,57 @@ const METRICAS = [
 ];
 const ORIGEM = /\b(?:de\s+onde\s+(?:vem|vem|sai|saem|vem\s+o|vem\s+a)|como\s+(?:e|sao|eh|voce)?\s*(?:calculad[oa]s?|calcula|medid[oa]|contad[oa]s?)|o\s+que\s+(?:e|significa|conta\s+como)|qual\s+(?:a|e\s+a)\s+regra)\b/;
 
+// ------------------------------------------------------ porteiro do chat
+/**
+ * O chat só faz ATE. Mensagem que não é sobre isso recebe resposta fixa e
+ * NÃO chega ao agente (zero token). Regras, nesta ordem:
+ *
+ *  1. pedido claramente fora do escopo (e-mail, código, tradução, piada,
+ *     receita, outro assunto) -> recusa, mesmo no meio da conversa;
+ *  2. pedido de segredo (senha, token, .env, credencial, string de conexão)
+ *     -> recusa;
+ *  3. tem termo do domínio (ATE, slide, robô, chamado, trimestre…) ou campo
+ *     do pedido -> agente;
+ *  4. conversa já começou e a mensagem é curta (resposta a uma pergunta do
+ *     agente: "sim", "3", "aprovo") -> agente;
+ *  5. o resto -> recusa educada, com atalhos.
+ */
+const DOMINIO = new RegExp([
+    '\\bates?\\b', 'slides?', 'apresenta', 'pptx', 'deck', 'cliente', 'rob[oô]s?\\b', 'automa',
+    'trimestre', '\\btri\\b', 'competencia', 'execu', 'assertividade', 'disponibilidade', '\\bsla\\b',
+    'chamados?', 'glpi', 'escopo', 'entrega', 'melhoria', 'evolu', 'oportunidade', 'segmento',
+    'prevencao', 'falha', 'status', 'volume', 'horas', 'economia', 'custo', 'tempo manual',
+    'valor gerado', 'vault', 'obsidian', 'planilha', 'banco', 'capa', 'encerramento', 'gera', 'monta',
+    'refaz', 'ajust', 'troca', 'tira', 'coloca', 'aprov', 'revis', 'confer', 'baixar', 'download',
+    NOME_MES, '\\b20\\d{2}\\b', '\\bq[1-4]\\b'
+].join('|'));
+
+const FORA = /\b(?:escrev[ae]|redij[ae]|cri[ae]|faz|faca|monte|gere)\b[^.?!]{0,30}\b(?:e-?mail|mensagem\s+(?:de|para)\s+(?:whats|teams)|post|poema|musica|redacao|curriculo|codigo|script|programa|funcao|query|sql)\b|\b(?:traduz|traducao|piada|receita|horoscopo|previsao\s+do\s+tempo|noticias?|futebol|filme|serie)\b|\b(?:quem\s+(?:e|foi)\s+(?:o|a)\s+presidente|capital\s+d[aeo])\b/;
+
+// ".env" fica fora do \b...\b: não existe fronteira de palavra antes do ponto
+const SEGREDO = /\b(?:senhas?|passwords?|tokens?|credencia\w*|api[\s_-]?keys?|chave\s+(?:de\s+)?api|string\s+de\s+conexao|db_pass|glpi_(?:app|user))\b|(?:^|[^a-z0-9])\.env\b/;
+
+const RECUSA_ESCOPO = {
+    texto: 'Aqui eu só cuido de **ATEs** — buscar os números do trimestre, montar os slides e ajustar o que você pedir. Para outros assuntos, use o Claude direto.\n\nQuer começar um ATE? Me diga **o cliente e o trimestre**.',
+    opcoes: ['Quais slides o ATE tem?', 'O que você precisa de mim?'],
+    fonte: 'regras do chat'
+};
+const RECUSA_SEGREDO = {
+    texto: 'Credenciais (senhas, tokens, `.env`, conexão do banco ou do GLPI) **não são mostradas no chat**. Quem mantém o portal configura isso no servidor.',
+    fonte: 'regras do chat'
+};
+
+/** Resposta fixa quando a mensagem não deve ir ao agente, ou null. */
+function porteiro(mensagem, conversaIniciada) {
+    const t = semAcento(mensagem).toLowerCase().trim();
+    if (!t) return null;
+    if (SEGREDO.test(t)) return RECUSA_SEGREDO;
+    if (FORA.test(t)) return RECUSA_ESCOPO;
+    if (DOMINIO.test(t) || Object.keys(extrairCampos(mensagem)).length) return null;
+    if (conversaIniciada && t.length <= 120) return null;
+    return RECUSA_ESCOPO;
+}
+
 /**
  * Resposta pronta, ou null quando a mensagem precisa do agente.
  * {texto, fonte?, opcoes?}
@@ -320,4 +371,4 @@ function responder(mensagem) {
     return null;
 }
 
-module.exports = { responder, extrairCampos, extrairPeriodo, cabecalho, lerSecao, paraGestora };
+module.exports = { responder, porteiro, extrairCampos, extrairPeriodo, cabecalho, lerSecao, paraGestora };

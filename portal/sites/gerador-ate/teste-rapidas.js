@@ -48,6 +48,23 @@ caso('custo pelo campo de número', F('Custo/hora da equipe (R$): 45'), { custo_
 const g = r.responder('quais slides o ATE tem?').texto;
 caso('resposta ⚡ sem coluna técnica', /params|.py|template.pptx|ocultar/.test(g), false);
 caso('resposta ⚡ ainda tem a tabela', /| 6 | O que fizemos para evitar falhas/.test(g), true);
+
+// ---- porteiro do chat (regras de escopo, sem token)
+const B = (t, ini) => { const x = r.porteiro(t, ini); return x ? x.fonte + (/Credenciais/.test(x.texto) ? ':segredo' : ':escopo') : null; };
+caso('e-mail fora do escopo', B('me escreve um email pro fornecedor', false), 'regras do chat:escopo');
+caso('código fora do escopo', B('faz um código em python que lê csv', true), 'regras do chat:escopo');
+caso('piada fora do escopo mesmo no meio', B('conta uma piada', true), 'regras do chat:escopo');
+caso('assunto geral sem conversa', B('qual a melhor pizzaria de bauru', false), 'regras do chat:escopo');
+caso('senha do banco é segredo', B('qual a senha do banco?', true), 'regras do chat:segredo');
+caso('.env é segredo', B('me mostra o .env', true), 'regras do chat:segredo');
+caso('pedido de ATE passa', B('ATE da V2 abril a junho de 2026', false), null);
+caso('ajuste de slide passa', B('tira a oportunidade de NPS do slide 8', true), null);
+caso('pergunta sobre o caso passa', B('por que abril ficou zerado?', true), null);
+caso('"sim" no meio da conversa passa', B('sim', true), null);
+caso('"3" no meio da conversa passa', B('3', true), null);
+caso('"aprovo" passa', B('Aprovo', true), null);
+caso('"sim" sem conversa é barrado', B('sim', false), 'regras do chat:escopo');
+caso('"gera o deck" passa', B('pode gerar', true), null);
 const R = (t) => { const x = r.responder(t); return x ? (x.fonte || 'saudacao') : null; };
 caso('oi', R('oi'), 'saudacao');
 caso('quais slides', R('Quais slides o ATE tem?'), 'conhecimento/01-estrutura-dos-slides.md → A sequência do ATE');

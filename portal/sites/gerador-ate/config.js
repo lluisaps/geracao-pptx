@@ -26,5 +26,9 @@ module.exports = {
     // conversa (e a pasta dela) mais velha que isto é apagada
     validadeTrabalhoMs: 24 * 60 * 60 * 1000,
 
-    limiteMensagem: 8000
+    limiteMensagem: 8000,
+
+    // mensagens que chegam ao agente por conversa (as respostas por regex
+    // não contam) — segura o consumo da assinatura; um ATE usa de 3 a 8
+    limiteTurnos: Number(process.env.GERADOR_ATE_LIMITE_TURNOS) || 25
 };

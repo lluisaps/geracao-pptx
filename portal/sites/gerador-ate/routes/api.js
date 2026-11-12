@@ -51,7 +51,18 @@ router.post('/conversas/:id/mensagens', async (req, res) => {
             return res.end();
         }
 
-        // 2. campos do pedido lidos por regex: ficha na tela + cabeçalho
+        // 2. porteiro: fora do escopo de ATE ou pedido de segredo não chega
+        //    ao agente (resposta fixa, sem token)
+        const barrada = rapidas.porteiro(texto, agente.sessaoIniciada(id));
+        if (barrada) {
+            enviarLinha({ tipo: 'texto', texto: barrada.texto });
+            if (barrada.opcoes) enviarLinha({ tipo: 'opcoes', opcoes: barrada.opcoes });
+            enviarLinha({ tipo: 'rapida', fonte: barrada.fonte });
+            enviarLinha({ tipo: 'fim' });
+            return res.end();
+        }
+
+        // 3. campos do pedido lidos por regex: ficha na tela + cabeçalho
         //    padronizado na frente da mensagem do agente
         let paraAgente = texto;
         const campos = rapidas.extrairCampos(texto);

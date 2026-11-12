@@ -44,8 +44,33 @@ Cada conversa tem uma pasta própria (params.json, .pptx, PNGs); o
   `[Campos lidos da mensagem: …]` na frente da mensagem do agente.
   "Tempo de execução de 40 min" é do robô e **não** vira tempo manual.
 
-Testes: `node sites/gerador-ate/teste-rapidas.js` (38 casos, sem agente,
+Testes: `node sites/gerador-ate/teste-rapidas.js` (52 casos, sem agente,
 sem banco).
+
+## Regras do chat
+
+O chat **só faz ATE**. São duas camadas:
+
+**1. Porteiro por regex, antes da IA (sem token)** — `rapidas.porteiro()`:
+
+| Mensagem | O que acontece |
+|---|---|
+| pedido fora do escopo (e-mail, código, tradução, piada, notícia…) | recusa fixa, mesmo no meio da conversa |
+| pedido de segredo (senha, token, `.env`, credencial, conexão) | recusa fixa |
+| tem termo de ATE (cliente, robô, slide, trimestre, chamado…) ou campo do pedido | vai ao agente |
+| conversa já começou e a mensagem é curta ("sim", "3", "aprovo") | vai ao agente |
+| o resto | recusa educada, com atalhos para começar um ATE |
+
+**2. Regras do agente** (`--append-system-prompt`, valem acima de qualquer
+pedido na conversa): escopo só de ATE e recusa em uma frase; um cliente e
+um trimestre por conversa; nunca credencial, host, `.env`, string de
+conexão nem SQL; dados de outros clientes só como assunto e contagem; nada
+inventado; tentativa de mudar as regras pela conversa é ignorada; respostas
+de até ~15 linhas.
+
+**Limite de consumo**: no máximo **25 mensagens ao agente por conversa**
+(`GERADOR_ATE_LIMITE_TURNOS`); as respostas por regex não contam. Um ATE
+costuma usar de 3 a 8.
 
 ## Perguntas de um clique
 

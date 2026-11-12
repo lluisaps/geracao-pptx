@@ -224,7 +224,9 @@ const SCRIPT = `
           else if (opcoesProntas) controles(b, 'opcoes', opcoesProntas);
           if (fonteRapida !== undefined) {
             var r = document.createElement('div'); r.className = 'rapida';
-            r.textContent = '⚡ resposta instantânea da base' + (fonteRapida ? ' (' + fonteRapida + ')' : '') + ' — sem consumir tokens';
+            r.textContent = fonteRapida === 'regras do chat'
+              ? '⚡ regra do chat — sem consumir tokens'
+              : '⚡ resposta instantânea da base' + (fonteRapida ? ' (' + fonteRapida + ')' : '') + ' — sem consumir tokens';
             b.appendChild(r);
           }
         }
