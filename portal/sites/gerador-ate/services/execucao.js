@@ -96,7 +96,28 @@ function caminhoPptx(id) {
     return { caminho: path.join(pasta, nome), nome };
 }
 
+/**
+ * Ficha do pedido: o que as regex já leram das mensagens (cliente,
+ * trimestre, robô, competência, tempo manual, custo/hora). Mensagem nova
+ * sobrescreve o campo — a última palavra da gestora vale.
+ */
+const CAMPOS_FICHA = ['cliente', 'ini', 'fim', 'competencia', 'robo', 'minutos_por_item', 'custo_hora'];
+
+function mesclarFicha(id, campos) {
+    const arq = path.join(pastaDo(id), 'ficha.json');
+    let ficha = {};
+    try { ficha = JSON.parse(fs.readFileSync(arq, 'utf-8')); } catch (_) { /* primeira vez */ }
+    for (const k of CAMPOS_FICHA) if (k in campos) ficha[k] = campos[k];
+    fs.writeFileSync(arq, JSON.stringify(ficha, null, 2));
+    const faltando = [];
+    if (!ficha.cliente) faltando.push('cliente');
+    if (!ficha.ini) faltando.push('trimestre');
+    if (!('minutos_por_item' in ficha)) faltando.push('tempo manual');
+    if (!('custo_hora' in ficha)) faltando.push('custo/hora');
+    return Object.assign({}, ficha, { faltando });
+}
+
 module.exports = {
     ErroDeEntrada, verificarRepositorio, novoTrabalho, pastaDo, estado,
-    caminhoSlide, caminhoPptx
+    caminhoSlide, caminhoPptx, mesclarFicha
 };

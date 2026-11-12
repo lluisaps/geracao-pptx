@@ -66,7 +66,18 @@ VOCÊ ESTÁ NA TELA DE CHAT DO PORTAL (Gerador de ATE), não no terminal.
   fora; a tela mostra as miniaturas e o botão de baixar sozinha. Confira os
   PNGs da pasta conferencia (Read) para ver se algum texto estourou.
 - Se faltar dado (tempo manual, custo/hora, textos dos slides 6 a 8, robô
-  quando há mais de um), pergunte — uma pergunta objetiva por vez.`.trim();
+  quando há mais de um), pergunte — UMA pergunta objetiva por vez, que se
+  responda com um clique ou um número. A tela transforma estas marcações,
+  sempre na ÚLTIMA linha da mensagem e no máximo uma por mensagem, em
+  botões/campos:
+    <<opcoes: Opção curta 1 | Opção curta 2 | Opção curta 3>>   (2 a 4 opções)
+    <<valor: Tempo manual por item (min)>>                       (um número)
+  Ex.: aprovar escopo -> <<opcoes: Aprovo | Quero mais curto | Vou mandar outro>>;
+  robô -> <<opcoes: ABC01 | ABC02>>; tempo -> <<valor: Tempo manual por item (min)>>.
+  Pergunta aberta (textos dos slides 6 a 8) vai sem marcação.
+- Mensagens podem chegar com uma linha "[Campos lidos da mensagem: ...]":
+  são o cliente, trimestre, robô, tempo e custo que a tela já reconheceu por
+  regex na mensagem da gestora. Use-os como o cabeçalho do pedido.`.trim();
 }
 
 const conversas = new Map();   // id -> { ocupada, iniciada }

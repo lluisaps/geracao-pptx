@@ -24,6 +24,37 @@ A gestora conversa; quem responde é **o Claude Code** rodando sem tela
 Cada conversa tem uma pasta própria (params.json, .pptx, PNGs); o
 `params.json` do repositório não é tocado. Pastas com mais de 24 h somem.
 
+## O que se resolve por regex, sem acordar o agente
+
+`services/rapidas.js` olha a mensagem **antes** do agente:
+
+- **Pergunta de "como funciona"** ("quais slides?", "de onde vem a
+  disponibilidade?", "como é calculada a assertividade?", "o que você
+  precisa?", "pode mexer no banco?") → a resposta é a seção do .md desta
+  base, lida na hora e limpa de termo técnico. Responde em milissegundos,
+  **sem consumir tokens**, com o selo ⚡ e a fonte. Mudou a doc, mudou a
+  resposta.
+- Pedido de ação ("gera", "busca", "troca…") ou pergunta sobre o caso ("por
+  que abril zerou?") **sempre vai ao agente**.
+- **Campos do pedido** em qualquer jeito comum de escrever — trimestre
+  (`2026-04 a 2026-06`, "abril a junho de 2026", "abr/26 a jun/26",
+  "2º tri 2026", "Q2/26"), cliente ("ATE da …", "cliente: …"), robô,
+  competência, tempo manual e custo/hora ("a confirmar" vale só para o
+  campo citado) → viram a **ficha do pedido** no painel e uma linha
+  `[Campos lidos da mensagem: …]` na frente da mensagem do agente.
+  "Tempo de execução de 40 min" é do robô e **não** vira tempo manual.
+
+Testes: `node sites/gerador-ate/teste-rapidas.js` (38 casos, sem agente,
+sem banco).
+
+## Perguntas de um clique
+
+O agente termina cada pergunta objetiva com uma marcação que a tela vira
+controle — `<<opcoes: Aprovo | Quero mais curto | Vou mandar outro>>`
+(botões) ou `<<valor: Tempo manual por item (min)>>` (campo de número com
+"Não tenho ainda"). Texto livre só para o que é texto de verdade (slides 6
+a 8).
+
 ## O que o agente pode e não pode na tela
 
 `services/agente.js` passa listas fixas ao Claude Code (em `-p`, o que

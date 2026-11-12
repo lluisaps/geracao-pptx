@@ -24,9 +24,11 @@ body.embed .header-nav{display:none}
 .balao ul,.balao ol{margin:4px 0 8px;padding-left:20px}
 .balao code{background:#eef3f6;padding:1px 5px;border-radius:4px;font-size:13px}
 .balao table{border-collapse:collapse;margin:6px 0;font-size:13px}
-.balao td,.balao th{border:1px solid var(--borda);padding:4px 8px;text-align:right}
-.balao td:first-child,.balao th:first-child{text-align:left}
+.balao td,.balao th{border:1px solid var(--borda);padding:4px 8px;text-align:left;vertical-align:top}
+.balao th{background:#f6f9fb}
+.balao td.num{text-align:right;white-space:nowrap}
 .balao h3,.balao h4{margin:10px 0 4px;font-size:14.5px}
+.balao pre.formula{background:#f6f9fb;border:1px solid var(--borda);border-radius:8px;padding:8px 10px;font-size:12.5px;overflow-x:auto;margin:6px 0 8px}
 .ferramenta{font-size:12.5px;color:var(--suave);margin:4px 0}
 .digitando{color:var(--suave);font-size:13px}
 .boasvindas{max-width:780px;margin:30px auto;text-align:center;color:var(--suave)}
@@ -47,6 +49,18 @@ body.embed .header-nav{display:none}
 .slides figure{margin:0 0 12px}
 .slides img{width:100%;border-radius:8px;border:1px solid var(--borda);display:block;cursor:zoom-in}
 .slides figcaption{font-size:12px;color:var(--suave);margin-top:3px}
+.opcoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.opcoes button{background:#fff;border:1px solid var(--azul);color:#0a7ea4;border-radius:999px;padding:6px 14px;font-size:13.5px;cursor:pointer;font-family:inherit;font-weight:600}
+.opcoes button:hover{background:#e6f7fd}
+.opcoes button[disabled]{opacity:.45;cursor:default}
+.opcoes input{width:110px;padding:6px 10px;border:1px solid var(--borda);border-radius:8px;font:inherit;font-size:14px}
+.opcoes label{font-size:13px;color:var(--suave);align-self:center}
+.rapida{display:inline-block;margin-top:8px;font-size:11.5px;color:#047857;background:#e7f8f1;border-radius:999px;padding:2px 10px}
+.ficha{border:1px solid var(--borda);border-radius:10px;padding:10px 12px;margin:0 0 18px;font-size:13px}
+.ficha h3{font-size:13px;margin:0 0 6px;color:var(--suave);font-weight:600}
+.ficha dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0}
+.ficha dt{color:var(--suave)}.ficha dd{margin:0;font-weight:600}
+.ficha dd.falta{color:#b45309;font-weight:400}
 .zoom{position:fixed;inset:0;background:rgba(10,20,28,.85);display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
 .zoom img{max-width:100%;max-height:100%;border-radius:8px}
 @media (max-width:900px){.app{grid-template-columns:1fr}.painel{border-top:1px solid var(--borda)}.chat{border-right:0}}
@@ -64,16 +78,26 @@ const SCRIPT = `
   }
   // markdown enxuto: parágrafos, listas, tabelas, títulos, negrito, código
   function md(texto){
-    var linhas = texto.split('\\n'), html = '', lista = null, tabela = null;
+    var linhas = texto.split('\\n'), html = '', lista = null, tabela = null, bloco = null;
     function fecha(){ if (lista){ html += '</' + lista + '>'; lista = null; } if (tabela){ html += '</table>'; tabela = null; } }
     linhas.forEach(function(l){
       var t = l.trim();
+      // bloco de código/fórmula entre crases triplas
+      if (/^\`\`\`/.test(t)) {
+        if (bloco === null) { fecha(); bloco = []; }
+        else { html += '<pre class="formula">' + esc(bloco.join('\\n')) + '</pre>'; bloco = null; }
+        return;
+      }
+      if (bloco !== null) { bloco.push(l); return; }
       if (/^\\|.*\\|$/.test(t)) {
         if (/^\\|[\\s:|-]+\\|$/.test(t)) return;
         if (lista){ html += '</' + lista + '>'; lista = null; }
         var cel = t.slice(1, -1).split('|').map(function(c){ return inline(c.trim()); });
         if (!tabela){ tabela = true; html += '<table><tr><th>' + cel.join('</th><th>') + '</th></tr>'; }
-        else html += '<tr><td>' + cel.join('</td><td>') + '</td></tr>';
+        else html += '<tr>' + cel.map(function(c){
+          // número, percentual ou valor em R$ alinha à direita
+          return /^(?:<strong>)?(?:R\\$\\s*)?[\\d.,]+\\s*%?(?:<\\/strong>)?$/.test(c) ? '<td class="num">' + c + '</td>' : '<td>' + c + '</td>';
+        }).join('') + '</tr>';
         return;
       }
       var m;
@@ -96,6 +120,56 @@ const SCRIPT = `
     var b = document.createElement('div'); b.className = 'balao';
     d.appendChild(av); d.appendChild(b); $('mensagens').appendChild(d); rolar();
     return b;
+  }
+
+  // marcação do agente na última linha: <<opcoes: A | B>> ou <<valor: rótulo>>
+  var RE_MARCA = /\\n?\\s*<<\\s*(opcoes|valor)\\s*:\\s*([^>]*)>>\\s*$/i;
+  function separar(t){
+    var m = t.match(RE_MARCA);
+    if (m) return { texto: t.slice(0, m.index), tipo: m[1].toLowerCase(), conteudo: m[2].trim() };
+    return { texto: t.replace(/<<[^>]*$/, ''), tipo: null };   // marcação ainda chegando
+  }
+
+  function controles(b, tipo, conteudo){
+    var box = document.createElement('div'); box.className = 'opcoes';
+    var travar = function(){ box.querySelectorAll('button,input').forEach(function(x){ x.disabled = true; }); };
+    if (tipo === 'opcoes') {
+      (Array.isArray(conteudo) ? conteudo : conteudo.split('|')).map(function(o){ return o.trim(); }).filter(Boolean).slice(0, 4)
+        .forEach(function(o){
+          var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = o;
+          bt.onclick = function(){ if (ocupado) return; travar(); enviar(o); };
+          box.appendChild(bt);
+        });
+    } else if (tipo === 'valor') {
+      var lb = document.createElement('label'); lb.textContent = conteudo;
+      var inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.placeholder = 'ex.: 3';
+      var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Enviar';
+      var nao = document.createElement('button'); nao.type = 'button'; nao.textContent = 'Não tenho ainda';
+      var mandar = function(){ var v = inp.value.trim(); if (!v || ocupado) return; travar(); enviar(conteudo + ': ' + v); };
+      ok.onclick = mandar;
+      inp.onkeydown = function(e){ if (e.key === 'Enter') { e.preventDefault(); mandar(); } };
+      nao.onclick = function(){ if (ocupado) return; travar(); enviar(conteudo + ': a confirmar (não tenho ainda)'); };
+      box.appendChild(lb); box.appendChild(inp); box.appendChild(ok); box.appendChild(nao);
+    }
+    if (box.childNodes.length) b.appendChild(box);
+  }
+
+  var ROTULOS = { cliente: 'Cliente', trimestre: 'Trimestre', competencia: 'Competência', robo: 'Robô',
+                  minutos_por_item: 'Tempo manual', custo_hora: 'Custo/hora' };
+  function mostrarFicha(f){
+    var dl = $('ficha-campos'); dl.innerHTML = '';
+    var val = {
+      cliente: f.cliente, trimestre: f.ini ? (f.ini + ' a ' + f.fim) : null, competencia: f.competencia, robo: f.robo,
+      minutos_por_item: ('minutos_por_item' in f) ? (f.minutos_por_item == null ? 'a confirmar' : String(f.minutos_por_item).replace('.', ',') + ' min/item') : null,
+      custo_hora: ('custo_hora' in f) ? (f.custo_hora == null ? 'a confirmar' : 'R$ ' + String(f.custo_hora).replace('.', ',') + '/h') : null
+    };
+    Object.keys(ROTULOS).forEach(function(k){
+      if (!val[k] && (k === 'competencia' || k === 'robo')) return;
+      var dt = document.createElement('dt'); dt.textContent = ROTULOS[k];
+      var dd = document.createElement('dd'); dd.textContent = val[k] || 'falta'; if (!val[k]) dd.className = 'falta';
+      dl.appendChild(dt); dl.appendChild(dd);
+    });
+    $('ficha').style.display = 'block';
   }
 
   function mostrarSlides(ev){
@@ -130,7 +204,7 @@ const SCRIPT = `
     ocupado = true; $('enviar').disabled = true; $('texto').value = ''; ajustar();
     bolha('voce').textContent = texto;
     var b = bolha('agente');
-    var corpo = '', ferr = document.createElement('div');
+    var corpo = '', ferr = document.createElement('div'), opcoesProntas = null, fonteRapida;
     b.innerHTML = '<div class="digitando">pensando…</div>';
     try {
       await garantirConversa();
@@ -139,11 +213,21 @@ const SCRIPT = `
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: texto }) });
       if (!r.ok || !r.body) { var j = await r.json().catch(function(){ return {}; }); throw new Error(j.erro || ('HTTP ' + r.status)); }
       var leitor = r.body.getReader(), dec = new TextDecoder(), resto = '';
-      var desenhar = function(status){
+      var desenhar = function(status, final){
         b.innerHTML = '';
         if (ferr.childNodes.length) b.appendChild(ferr);
-        var c = document.createElement('div'); c.innerHTML = md(corpo); b.appendChild(c);
+        var partes = separar(corpo);
+        var c = document.createElement('div'); c.innerHTML = md(partes.texto); b.appendChild(c);
         if (status) { var s = document.createElement('div'); s.className = 'digitando'; s.textContent = status; b.appendChild(s); }
+        if (final) {
+          if (partes.tipo) controles(b, partes.tipo, partes.conteudo);
+          else if (opcoesProntas) controles(b, 'opcoes', opcoesProntas);
+          if (fonteRapida !== undefined) {
+            var r = document.createElement('div'); r.className = 'rapida';
+            r.textContent = '⚡ resposta instantânea da base' + (fonteRapida ? ' (' + fonteRapida + ')' : '') + ' — sem consumir tokens';
+            b.appendChild(r);
+          }
+        }
         rolar();
       };
       while (true) {
@@ -156,10 +240,13 @@ const SCRIPT = `
           if (ev.tipo === 'texto') { corpo += ev.texto; desenhar('…'); }
           else if (ev.tipo === 'ferramenta') { var f = document.createElement('div'); f.className = 'ferramenta'; f.textContent = ev.rotulo; ferr.appendChild(f); desenhar(ev.rotulo); }
           else if (ev.tipo === 'slides') mostrarSlides(ev);
+          else if (ev.tipo === 'opcoes') opcoesProntas = ev.opcoes;
+          else if (ev.tipo === 'rapida') fonteRapida = ev.fonte;
+          else if (ev.tipo === 'ficha') mostrarFicha(ev.ficha);
           else if (ev.tipo === 'erro') { corpo += '\\n\\n**Erro:** ' + ev.erro; }
         });
       }
-      desenhar('');
+      desenhar('', true);
     } catch (e) {
       corpo += '\\n\\n**Erro:** ' + e.message; b.innerHTML = md(corpo);
     } finally {
@@ -172,7 +259,13 @@ const SCRIPT = `
   $('texto').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(this.value); } });
   $('enviar').addEventListener('click', function(){ enviar($('texto').value); });
   document.querySelectorAll('.sugestoes button').forEach(function(btn){
-    btn.addEventListener('click', function(){ $('texto').value = btn.dataset.texto; ajustar(); $('texto').focus(); });
+    btn.addEventListener('click', function(){
+      if (btn.dataset.enviar) return enviar(btn.dataset.texto);
+      // "Começar um ATE": modelo para completar, cursor depois de "ATE da "
+      var t = $('texto'); t.value = btn.dataset.texto; ajustar(); t.focus();
+      var pos = t.value.indexOf(',');
+      t.setSelectionRange(pos, pos);
+    });
   });
   $('nova').addEventListener('click', function(){ if (!ocupado) location.reload(); });
   $('zoom').addEventListener('click', function(){ this.style.display = 'none'; });
@@ -204,9 +297,10 @@ function paginaGerador(opts) {
         <p>Converse com o agente: diga o cliente e o trimestre, responda o que ele perguntar e peça ajustes.<br>
         Ele consulta planilha, banco e GLPI (só leitura) e o vault, e gera no modelo oficial.</p>
         <div class="sugestoes">
-          <button type="button" data-texto="Preciso do ATE do cliente , trimestre 2026-04 a 2026-06.">Começar um ATE</button>
-          <button type="button" data-texto="Quais slides o ATE tem e de onde sai cada número?">Como funciona o ATE?</button>
-          <button type="button" data-texto="O que você precisa de mim para gerar um ATE completo?">O que você precisa de mim?</button>
+          <button type="button" data-texto="ATE da , abril a junho de 2026. Tempo manual  min por item, custo/hora R$ ">Começar um ATE</button>
+          <button type="button" data-enviar="1" data-texto="Quais slides o ATE tem?">⚡ Quais slides o ATE tem?</button>
+          <button type="button" data-enviar="1" data-texto="O que você precisa de mim?">⚡ O que você precisa de mim?</button>
+          <button type="button" data-enviar="1" data-texto="De onde vem a disponibilidade?">⚡ De onde vem a disponibilidade?</button>
         </div>
       </div>
     </div>
@@ -219,6 +313,10 @@ function paginaGerador(opts) {
     </div>
   </section>
   <aside class="painel">
+    <div class="ficha" id="ficha" style="display:none">
+      <h3>Ficha do pedido <span style="font-weight:400">(lida das suas mensagens)</span></h3>
+      <dl id="ficha-campos"></dl>
+    </div>
     <h2>Apresentação</h2>
     <div class="vazio" id="painel-sub"></div>
     <p class="vazio" id="painel-vazio">Quando o agente gerar o ATE, os slides aparecem aqui com o botão de baixar.</p>
