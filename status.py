@@ -148,9 +148,10 @@ def texto_desconhecidos(desconhecidos, quantidades=None, robo=None):
         "      falta no cliente, portal fora do ar e regra de negócio que",
         "      barrou o caso são excecao_negocio — contam como acerto.",
         "",
-        "      Classifique no bloco %r do %s (versionado — vai para o repo,"
-        % (rotulo, os.path.basename(VERSIONADO)),
-        "      é o que faz todo mundo chegar no mesmo número):",
+        "      Classifique no bloco %r do %s (LOCAL, fora do git — a chave é"
+        % (rotulo, os.path.basename(LOCAL)),
+        "      o código do robô, que é dado de cliente; grave só depois de a",
+        "      gestora aprovar a classificação):",
         "",
     ]
     for s in desconhecidos:
