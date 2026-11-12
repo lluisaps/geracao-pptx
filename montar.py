@@ -744,7 +744,8 @@ def valor_gerado(soma, baldes, cfg):
 
 
 def dados_glpi(cliente, ini, fim, codigos):
-    """(grafico_sla, disponibilidade, pistas de melhoria) numa sessão só.
+    """(grafico_sla, disponibilidade, pistas de melhoria, chamados do robô
+    com descrição e solução) numa sessão só.
 
     O SLA sai sempre com --tudo: o gráfico é volume, e volume não se filtra.
     A linha de exclusões sai junto, para o ATE e o Dashboard Sustain não
@@ -769,7 +770,13 @@ def dados_glpi(cliente, ini, fim, codigos):
             if d["percentual"] is not None:
                 disp["percentual"] = round(d["percentual"], 3)
             pistas = pistas_de_melhoria(glpi_sla, chamados, buckets, codigos)
-        return glpi_sla.bloco_params(buckets), disp, pistas
+            # na mesma sessão: descrição e solução dos chamados do robô, que
+            # viram as evidências dos slides 6 a 8 (evidencias.py)
+            import evidencias
+            robo_chamados = evidencias.chamados_do_robo(sess, chamados, codigos, ini, fim)
+        else:
+            robo_chamados = []
+        return glpi_sla.bloco_params(buckets), disp, pistas, robo_chamados
     finally:
         try:
             glpi_sla._req(glpi_sla.BASE + "/killSession",
@@ -1124,6 +1131,7 @@ def main():
 
     bloco_exec, pct, bloco_sla = None, None, None
     soma, baldes, disp, pistas, por_mes = {}, {}, None, None, None
+    robo_chamados = []
     codigos = [robo["codigo"]] if robo["codigo"] else []
     if not sem_banco:
         print()
@@ -1136,7 +1144,7 @@ def main():
         print("=" * 68)
         print("CHAMADOS (GLPI, com --tudo)")
         print("=" * 68)
-        bloco_sla, disp, pistas = dados_glpi(cliente, ini, fim, codigos)
+        bloco_sla, disp, pistas, robo_chamados = dados_glpi(cliente, ini, fim, codigos)
 
     print()
     print("=" * 68)
@@ -1146,6 +1154,29 @@ def main():
     print("origem:  %s" % origem_seg)
     for item in segmento or []:
         print("  - %s" % item.replace("**", ""))
+
+    textos = None
+    if not sem_banco:
+        print()
+        print("=" * 68)
+        print("EVIDÊNCIAS DO TRIMESTRE (GLPI, git, vault, banco)")
+        print("=" * 68)
+        import evidencias
+        nota_robo = next((n for n in notas if n.get("codigo") and robo["codigo"]
+                          and mesmo_codigo(n["codigo"], robo["codigo"])), None)
+        externo = sum(n for st, n in soma.items()
+                      if grupo_do_status(st, baldes.get(st)) == "externo")
+        excecoes_top = sorted(((st, n) for st, n in soma.items()
+                               if grupo_do_status(st, baldes.get(st)) == "negocio"),
+                              key=lambda x: -x[1])[:3]
+        falhas_top = sorted(((st, n) for st, n in soma.items()
+                             if grupo_do_status(st, baldes.get(st)) == "falha"),
+                            key=lambda x: -x[1])[:2]
+        ev = evidencias.coletar(robo_chamados, codigos, ini, fim, nota_robo,
+                                achar_vault(vault), robo["tabelas"],
+                                sum(soma.values()), externo, excecoes_top, falhas_top)
+        textos = evidencias.redigir(ev)
+        evidencias.relatorio(ev, textos)
 
     params = OrderedDict()
     params["cliente"] = cliente
@@ -1176,25 +1207,30 @@ def main():
         cont = contagem_de_prevencao(soma, baldes)
         params["volume_processado"] = bloco_volume(por_mes, baldes, cfg_valor)
         params["prevencao"] = bloco_prevencao(cont, bloco_sla, disp, pct)
+        if params["prevencao"] and textos:
+            params["prevencao"]["faixa"] = OrderedDict([
+                ("titulo", "**Operação** protegida"), ("texto", textos["faixa"])])
 
     pista = ("o GLPI tem %d chamado(s) de Melhoria e %d de Sustentação deste "
              "robô no trimestre" % (pistas["Melhoria"], pistas["Sustenta"])
              if pistas else "confira os chamados de Melhoria do robô no GLPI")
+    # Slides 7 e 8 saem das evidências (evidencias.py); sem banco/GLPI, ficam
+    # os marcadores de antes para a gestora escrever.
+    entregue = textos["entregue"] if textos else [REVISAR + pista]
+    evitar = (textos["evitar_falhas"] if textos else
+              [REVISAR + "ajustes, prevenções, causas de chamado tratadas"])
+    proximas = textos["proximas"] if textos else [REVISAR + "escreva na mensagem do pedido"]
     params["melhorias"] = OrderedDict([
         ("esquerda", [OrderedDict([
-            ("topico", REVISAR + "o que foi entregue no robô"),
-            ("itens", [REVISAR + pista])])]),
+            ("topico", "O que foi entregue no robô"), ("itens", entregue)])]),
         ("direita", [OrderedDict([
-            ("topico", REVISAR + "o que fizemos para evitar falhas"),
-            ("itens", [REVISAR + "ajustes, prevenções, causas de chamado "
-                                 "tratadas"])])]),
+            ("topico", "O que fizemos para evitar falhas"), ("itens", evitar)])]),
     ])
     params["proximas_evolucoes"] = OrderedDict([
         ("esquerda", [OrderedDict([
-            ("topico", REVISAR + "próximas evoluções do robô"),
-            ("itens", [REVISAR + "escreva na mensagem do pedido"])])]),
+            ("topico", "Próximas evoluções"), ("itens", proximas)])]),
         ("direita", [OrderedDict([
-            ("topico", REVISAR + "Oportunidades no segmento"),
+            ("topico", "Oportunidades no segmento"),
             ("itens", segmento or [REVISAR + origem_seg])])]),
     ])
 

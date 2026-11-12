@@ -271,7 +271,7 @@ const INTENCOES = [
             return {
                 fonte: 'PROMPT.md → CABEÇALHO',
                 texto: 'O cabeçalho do pedido:\n\n' + campos.join('\n') +
-                    '\n\nO resto eu busco sozinho (planilha, banco, GLPI, vault). No fim, só os **textos do trimestre** são seus: a faixa do slide 6 (o que a equipe fez para evitar falhas), o slide 7 (melhorias) e as próximas evoluções do slide 8.',
+                    '\n\nO resto eu busco sozinho: números na planilha, no banco e no GLPI; escopo e segmento no vault; e os textos dos slides 6 a 8 nas **evidências do trimestre** (chamados, commits e pendências). Se quiser que entre algo que não está em registro, é só me dizer.',
                 opcoes: ['Quais slides o ATE tem?']
             };
         }

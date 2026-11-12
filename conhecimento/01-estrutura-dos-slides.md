@@ -96,7 +96,8 @@ ordem, e usa os três primeiros que existirem:
 3. chamados resolvidos dentro do SLA (`N de M`);
 4. assertividade.
 
-A faixa de baixo é texto do trimestre — o que a equipe fez (vem do pedido).
+A faixa de baixo resume o que se fez para evitar falhas — sai das evidências
+do trimestre (ver [11](11-evidencias-do-trimestre.md)).
 **Nunca** escreva "reprocessamentos automáticos" com número: o banco não
 guarda retentativa, só o status final.
 
@@ -105,10 +106,12 @@ Duas colunas, tópicos numerados automaticamente (a numeração continua da
 esquerda para a direita — não escreva 1., 2.):
 - esquerda: **O que foi entregue no robô**;
 - direita: **O que fizemos para evitar falhas** (qualitativo).
-Fonte: o pedido. O GLPI dá só a pista de quantos chamados de Melhoria houve.
+Fonte: as evidências do trimestre — commits, chamados de Melhoria e de
+correção ([11](11-evidencias-do-trimestre.md)). Sem registro, o texto diz isso.
 
 ### 8 · Próximas Evoluções e Oportunidades
-- esquerda: **Próximas evoluções** — do pedido;
+- esquerda: **Próximas evoluções** — propostas a partir das falhas do robô e
+  das exceções mais frequentes ([11](11-evidencias-do-trimestre.md));
 - direita: **Oportunidades no segmento** — do vault (ver 05), reescritas como
   oportunidade, sem nome de cliente. Tire o que não fizer sentido e diga o quê.
 

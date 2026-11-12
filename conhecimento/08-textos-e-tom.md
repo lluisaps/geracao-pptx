@@ -45,6 +45,10 @@ Reescreva o assunto do vault como oportunidade para este cliente:
 | `Atendimento - NPS` | **NPS**: coleta e consolidação automática das notas de recomendação. |
 | `Atendimento - pesquisa de satisfação` | **Pesquisa de satisfação** automatizada com os clientes atendidos. |
 
+Não acrescente **o que a automação faz** se a nota do vault não disser: o
+assunto e a contagem bastam ("**Fechamento de carga** automatizado, já em
+operação em outro cliente do segmento").
+
 ## Tamanhos que cabem
 
 | Onde | Limite prático |

@@ -28,7 +28,10 @@ O agente que roda isto lê o [CLAUDE.md](CLAUDE.md) e a base em
 [conhecimento/](conhecimento/README.md) — as regras abaixo estão lá também,
 com o porquê.
 
-Copie o bloco abaixo e troque **só o cabeçalho e os slides 6, 7 e 8**. Todo o
+Copie o bloco abaixo e troque **só o cabeçalho**. Os textos dos slides 6, 7 e
+8 agora saem das evidências do trimestre (GLPI, git, vault e banco — ver
+[conhecimento/11](conhecimento/11-evidencias-do-trimestre.md)); escreva nos
+blocos de slide abaixo só o que **não** está em registro e você quer que entre. Todo o
 resto é fixo — é o que impede o assistente de reinventar o processo a cada mês.
 
 O **escopo você não escreve**: ele sai do Obsidian, e quem vai buscar é o
