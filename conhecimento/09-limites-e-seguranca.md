@@ -31,6 +31,14 @@ arquivos; o olho cobre o conteúdo.
 Commit/push só quando a gestora pedir. Nunca `--force`, nunca reescrever
 histórico, nunca trocar de branch sem pedido.
 
+## No chat do portal (bot de várias pessoas)
+
+O agente do chat é mais restrito que o do terminal: não grava nada fora da
+pasta da conversa (nem `status-local.json`, `valor-local.json`, vault ou
+código), não lê `.env` nem `.git` e não usa git. Classificação aprovada no
+chat vale só para aquele ATE. Detalhes e testes em
+[10-integracao-portal.md](10-integracao-portal.md).
+
 ## Quando parar e perguntar
 
 - clone novo sem `.env`/planilha → peça credenciais e planilha;

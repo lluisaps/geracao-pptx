@@ -698,13 +698,27 @@ def config_valor(codigo):
         {"ABC01": {"minutos_por_item": 4, "custo_hora": 55,
                    "entregas": {"<status de sucesso>": "<frase do slide>"}}}
     """
-    if not os.path.exists(VALOR_LOCAL):
+    def bloco(caminho):
+        if not caminho or not os.path.exists(caminho):
+            return {}
+        dados = json.load(io.open(caminho, encoding="utf-8"))
+        for k, v in dados.items():
+            if not k.startswith("_") and codigo and mesmo_codigo(k, codigo):
+                return v
         return {}
-    dados = json.load(io.open(VALOR_LOCAL, encoding="utf-8"))
-    for k, v in dados.items():
-        if not k.startswith("_") and codigo and mesmo_codigo(k, codigo):
-            return v
-    return {}
+
+    # ATE_VALOR_EXTRA: tempo, custo e frases aprovados numa conversa do chat,
+    # valendo só nesta execução, por cima do valor-local.json (que o chat não
+    # grava). Mesmo formato.
+    cfg = dict(bloco(VALOR_LOCAL))
+    extra = bloco(os.environ.get("ATE_VALOR_EXTRA"))
+    if extra:
+        entregas = dict(cfg.get("entregas") or {})
+        entregas.update(extra.get("entregas") or {})
+        cfg.update({k: v for k, v in extra.items() if k != "entregas"})
+        if entregas:
+            cfg["entregas"] = entregas
+    return cfg
 
 
 def milhar(n):
@@ -1234,6 +1248,8 @@ def main():
             ("itens", segmento or [REVISAR + origem_seg])])]),
     ])
 
+    import ambiente
+    ambiente.pode_escrever(saida)          # pelo chat: só na pasta da conversa
     with io.open(saida, "w", encoding="utf-8") as f:
         json.dump(params, f, ensure_ascii=False, indent=2)
         f.write("\n")

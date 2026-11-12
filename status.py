@@ -102,9 +102,19 @@ def _ler(caminho):
 
 
 def carregar(robo):
-    """As duas camadas de mapa exato para ESTE robô: (local, versionado)."""
+    """As duas camadas de mapa exato para ESTE robô: (local, versionado).
+
+    ATE_STATUS_EXTRA (variável de ambiente) aponta para um arquivo no mesmo
+    formato que vale por cima do local SÓ nesta execução. É como o chat do
+    portal usa uma classificação aprovada na conversa sem gravar nada
+    permanente: o arquivo fica na pasta da conversa e some com ela.
+    """
     chave = normalizar(robo or "")
-    return (_ler(LOCAL).get(chave, {}), _ler(VERSIONADO).get(chave, {}))
+    local = dict(_ler(LOCAL).get(chave, {}))
+    extra = os.environ.get("ATE_STATUS_EXTRA")
+    if extra:
+        local.update(_ler(extra).get(chave, {}))
+    return (local, _ler(VERSIONADO).get(chave, {}))
 
 
 def classificar(status, camadas=None, robo=None):

@@ -693,6 +693,11 @@ if __name__ == "__main__":
     par = args[0] if args else "params.json"
     out = args[1] if len(args) > 1 else "ATE.pptx"
     print("gerando %s a partir de %s" % (out, par))
+    # pelo chat do portal, .pptx e conferência só na pasta da conversa
+    import ambiente
+    ambiente.pode_escrever(out)
+    if "--conferir" in resto or "--conferencia" in sys.argv:
+        ambiente.pode_escrever(os.path.join(pasta_conf, "x"))
     gerar(par, out)
     print("pronto: %s" % out)
     if "--conferir" in resto or "--conferencia" in sys.argv:

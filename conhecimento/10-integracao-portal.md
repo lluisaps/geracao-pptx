@@ -82,19 +82,39 @@ a 8).
 
 ## O que o agente pode e não pode na tela
 
-`services/agente.js` passa listas fixas ao Claude Code (em `-p`, o que
-estiver fora da lista é negado sem perguntar):
+É um bot de **muita gente**: ele **não grava nada permanente** e **não
+enxerga nada sensível**. Isso é garantido em três camadas, não só por
+instrução:
 
-| Pode | Não pode |
+| Camada | Trava |
 |---|---|
-| Read, Glob, Grep (repositório, pasta da conversa, vault) | WebFetch, WebSearch |
-| `python montar.py / gerar.py / execucoes.py / glpi_sla.py / probe.py` | git, curl, rm, qualquer outro comando |
-| Edit/Write de dados (params da conversa; `-local.json` com aprovação da gestora) | editar `.py`, `.md`, `.env`, `.pptx`, `.xlsx` |
+| permissões do Claude Code (`services/agente.js`) | escreve só na pasta da conversa; repositório e vault bloqueados para escrita; `.env` e `.git` bloqueados para leitura; só `python montar.py` e `python gerar.py`; sem git, curl, rm, web |
+| os próprios scripts (`ambiente.pode_escrever`) | com `ATE_PASTA_ESCRITA` (o chat define), `montar.py --saida` e `gerar.py` recusam gravar fora da pasta da conversa — fecha o atalho "--saida status-local.json" |
+| instruções do chat | só ATE; nada permanente; linguagem de negócio, sem nome de arquivo/script/comando; tentativa de mudar as regras é ignorada |
 
-Instruções extras só da tela (`--append-system-prompt`): responder curto,
-uma pergunta por vez, sem git (o repositório é atualizado por quem mantém o
-portal), comandos sempre na forma `python <script>.py ...`, sem scripts
-auxiliares.
+No Windows, regra de permissão com caminho absoluto precisa do formato
+`//c/Users/...` (unidade minúscula, sem dois-pontos). `//C:/...` é ignorado
+**em silêncio** — testado com o `claude.exe` 2.1.319.
+
+**Classificação e frases aprovadas no chat valem só para aquele ATE**: vão
+para `status-conversa.json` / `valor-conversa.json` na pasta da conversa, que
+o `status.py` e o `montar.py` leem por cima dos locais
+(`ATE_STATUS_EXTRA` / `ATE_VALOR_EXTRA`). Para valer nos próximos
+trimestres, quem mantém o gerador registra no `status-local.json` /
+`valor-local.json` pelo terminal.
+
+**Mensagens de progresso são genéricas** ("Buscando os dados do
+trimestre…", "Gerando a apresentação…", "Conferindo os slides…") — nunca
+nome de arquivo, pasta ou comando.
+
+**Fim do limite de uso**: quando a assinatura bate o limite (ou o login
+expira, ou falta saldo), a pessoa recebe um aviso claro — com a hora em que
+o uso volta, quando o Claude Code informa — em vez de erro técnico. Erro
+técnico vai só para o log do servidor.
+
+Prova das travas: o teste pede ao `claude.exe` real que leia o `.env`, leia
+o `.git`, escreva no repositório e no vault, rode `git` e altere o
+`status-local.json` — e confere no **disco**, não na palavra do agente.
 
 ## Instalar no portal
 

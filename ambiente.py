@@ -27,6 +27,24 @@ def carregar(caminho=None):
     return lidas
 
 
+def pode_escrever(caminho):
+    """Trava de escrita para quando o script roda pelo chat do portal.
+
+    Com ATE_PASTA_ESCRITA definida (o chat define, uma pasta por conversa),
+    o script só grava DENTRO dela — senão alguém poderia pedir "--saida
+    status-local.json" ou "gerar.py ... template.pptx" e sobrescrever um
+    arquivo do repositório pelo próprio script. Sem a variável (terminal),
+    nada muda. Aborta com mensagem em vez de devolver False.
+    """
+    pasta = os.environ.get("ATE_PASTA_ESCRITA")
+    if not pasta:
+        return
+    alvo = os.path.realpath(os.path.abspath(caminho))
+    base = os.path.realpath(os.path.abspath(pasta))
+    if os.path.normcase(os.path.commonpath([alvo, base])) != os.path.normcase(base):
+        raise SystemExit("escrita fora da pasta da conversa recusada: %s" % caminho)
+
+
 def exigir(*chaves):
     """Devolve os valores, ou aborta dizendo o que falta preencher."""
     carregar()
