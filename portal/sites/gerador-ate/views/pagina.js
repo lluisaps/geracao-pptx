@@ -1,5 +1,6 @@
 const { embedQuerySuffix } = require('../../../config/embedMode');
 const { getGlobalScripts } = require('../../../core/globalScripts');
+const carregamento = require('./carregamento');
 
 const STYLES = `
 :root{--azul:#0BBBEF;--escuro:#0b1720;--borda:#d9e2e8;--texto:#1d2a33;--suave:#5d6d78;--fundo:#f3f6f8}
@@ -204,8 +205,11 @@ const SCRIPT = `
     ocupado = true; $('enviar').disabled = true; $('texto').value = ''; ajustar();
     bolha('voce').textContent = texto;
     var b = bolha('agente');
-    var corpo = '', ferr = document.createElement('div'), opcoesProntas = null, fonteRapida;
-    b.innerHTML = '<div class="digitando">pensando…</div>';
+    var corpo = '', opcoesProntas = null, fonteRapida;
+    var conteudo = document.createElement('div');
+    conteudo.innerHTML = '<span class="digitando">…</span>';
+    b.appendChild(conteudo);
+    var car = window.YCarregador.criar(b);
     try {
       await garantirConversa();
       var r = await fetch(BASE + '/conversas/' + conversa + '/mensagens', {
@@ -213,23 +217,24 @@ const SCRIPT = `
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: texto }) });
       if (!r.ok || !r.body) { var j = await r.json().catch(function(){ return {}; }); throw new Error(j.erro || ('HTTP ' + r.status)); }
       var leitor = r.body.getReader(), dec = new TextDecoder(), resto = '';
-      var desenhar = function(status, final){
-        b.innerHTML = '';
-        if (ferr.childNodes.length) b.appendChild(ferr);
+      var desenhar = function(final){
         var partes = separar(corpo);
-        var c = document.createElement('div'); c.innerHTML = md(partes.texto); b.appendChild(c);
-        if (status) { var s = document.createElement('div'); s.className = 'digitando'; s.textContent = status; b.appendChild(s); }
+        conteudo.innerHTML = md(partes.texto);
+        var velho = b.querySelector('.extras'); if (velho) velho.remove();
         if (final) {
-          if (partes.tipo) controles(b, partes.tipo, partes.conteudo);
-          else if (opcoesProntas) controles(b, 'opcoes', opcoesProntas);
+          var ex = document.createElement('div'); ex.className = 'extras';
+          if (partes.tipo) controles(ex, partes.tipo, partes.conteudo);
+          else if (opcoesProntas) controles(ex, 'opcoes', opcoesProntas);
           if (fonteRapida !== undefined) {
             var r = document.createElement('div'); r.className = 'rapida';
             r.textContent = fonteRapida === 'regras do chat'
               ? '⚡ regra do chat — sem consumir tokens'
               : '⚡ resposta instantânea da base' + (fonteRapida ? ' (' + fonteRapida + ')' : '') + ' — sem consumir tokens';
-            b.appendChild(r);
+            ex.appendChild(r);
           }
+          b.appendChild(ex);
         }
+        car.reancorar();
         rolar();
       };
       while (true) {
@@ -239,9 +244,12 @@ const SCRIPT = `
         linhas.forEach(function(l){
           if (!l.trim()) return;
           var ev = JSON.parse(l);
-          if (ev.tipo === 'texto') { corpo += ev.texto; desenhar('…'); }
-          else if (ev.tipo === 'ferramenta') { var f = document.createElement('div'); f.className = 'ferramenta'; f.textContent = ev.rotulo; ferr.appendChild(f); desenhar(ev.rotulo); }
-          else if (ev.tipo === 'slides') mostrarSlides(ev);
+          if (ev.tipo === 'texto') { corpo += ev.texto; desenhar(false); }
+          else if (ev.tipo === 'ferramenta') {
+            car.etapa(ev.rotulo);
+            if (ev.rotulo.indexOf('Gerando a apresenta') >= 0) window.YCarregador.esqueleto(true);
+          }
+          else if (ev.tipo === 'slides') { window.YCarregador.esqueleto(false); mostrarSlides(ev); }
           else if (ev.tipo === 'opcoes') opcoesProntas = ev.opcoes;
           else if (ev.tipo === 'rapida') fonteRapida = ev.fonte;
           else if (ev.tipo === 'ficha') mostrarFicha(ev.ficha);
@@ -249,9 +257,15 @@ const SCRIPT = `
           else if (ev.tipo === 'erro') { corpo += '\\n\\n**Erro:** ' + ev.erro; }
         });
       }
-      desenhar('', true);
+      var selo = car.concluir();
+      if (selo) b.insertBefore(selo, b.firstChild);
+      window.YCarregador.esqueleto(false);
+      desenhar(true);
     } catch (e) {
-      corpo += '\\n\\n**Erro:** ' + e.message; b.innerHTML = md(corpo);
+      var seloE = car.falhar();
+      if (seloE) b.insertBefore(seloE, b.firstChild);
+      window.YCarregador.esqueleto(false);
+      corpo += '\\n\\n**Erro:** ' + e.message; desenhar(true);
     } finally {
       ocupado = false; $('enviar').disabled = false; $('texto').focus();
     }
@@ -273,6 +287,7 @@ const SCRIPT = `
   $('nova').addEventListener('click', function(){ if (!ocupado) location.reload(); });
   $('zoom').addEventListener('click', function(){ this.style.display = 'none'; });
   window.geradorAte = { enviar: enviar };
+  window.YCarregador.vinheta();
 })();
 `;
 
@@ -285,9 +300,11 @@ function paginaGerador(opts) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gerador de ATE - Yank Solutions</title>
-<style>${STYLES}</style>
+<style>${STYLES}${carregamento.CSS}</style>
+<script>window.__yInicio = Date.now();</script>
 </head>
 <body class="${embed ? 'embed' : ''}">
+${carregamento.VINHETA}
 <div class="header-nav">
   <a class="home-button" href="/${sufixo}">&larr; Menu Principal</a>
   <button class="home-button" id="nova" type="button">＋ Nova conversa</button>
@@ -324,11 +341,13 @@ function paginaGerador(opts) {
     <div class="vazio" id="painel-sub"></div>
     <p class="vazio" id="painel-vazio">Quando o agente gerar o ATE, os slides aparecem aqui com o botão de baixar.</p>
     <a class="baixar" id="baixar" href="#" style="display:none">⬇ Baixar</a>
+    ${carregamento.ESQUELETO}
     <div class="slides" id="slides"></div>
   </aside>
 </div>
 <div class="zoom" id="zoom"><img id="zoom-img" alt="Slide ampliado"></div>
 ${getGlobalScripts()}
+<script>${carregamento.JS}</script>
 <script>${SCRIPT}</script>
 </body>
 </html>`;

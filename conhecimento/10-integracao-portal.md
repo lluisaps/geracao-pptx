@@ -47,6 +47,21 @@ Cada conversa tem uma pasta própria (params.json, .pptx, PNGs); o
 Testes: `node sites/gerador-ate/teste-rapidas.js` (52 casos, sem agente,
 sem banco).
 
+## Telas de carregamento
+
+`views/carregamento.js` (CSS + JS próprios, sem dependência):
+
+- **Vinheta** de abertura (~0,6 s) com a marca, enquanto a página carrega.
+- **Carregador do agente** no balão: deck de slides animado, etapa atual
+  (rótulo genérico do servidor), trilha *Entendendo o pedido → Buscando os
+  dados → Montando os slides → Conferindo*, cronômetro, dicas do ATE que se
+  alternam e aviso quando passa de 1 e de 3 minutos. Só aparece depois de
+  350 ms — resposta ⚡ não pisca. No fim vira o selo "✓ Pronto em m:ss" com
+  as etapas recolhidas.
+- **Esqueleto no painel** enquanto a apresentação é gerada: 8 miniaturas que
+  viram "slides" uma a uma, até as imagens reais chegarem.
+- `prefers-reduced-motion`: tudo parado, só a informação.
+
 ## Regras do chat
 
 O chat **só faz ATE**. São duas camadas:
