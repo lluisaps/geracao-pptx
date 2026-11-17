@@ -47,6 +47,13 @@ Cada conversa tem uma pasta própria (params.json, .pptx, PNGs); o
 Testes: `node sites/gerador-ate/teste-rapidas.js` (52 casos, sem agente,
 sem banco).
 
+## Visual
+
+Tema escuro com **roxo e azul** (`views/tema.js`): fundo com brilhos roxo e
+azul, superfícies de vidro, gradiente roxo → azul na mensagem da pessoa, no
+botão de enviar, no avatar do assistente e no botão de baixar. As cores
+ficam em variáveis no `:root`; o `TEMA` recolore as telas de carregamento.
+
 ## Telas de carregamento
 
 `views/carregamento.js` (CSS + JS próprios, sem dependência):

@@ -2,70 +2,8 @@ const { embedQuerySuffix } = require('../../../config/embedMode');
 const { getGlobalScripts } = require('../../../core/globalScripts');
 const carregamento = require('./carregamento');
 
-const STYLES = `
-:root{--azul:#0BBBEF;--escuro:#0b1720;--borda:#d9e2e8;--texto:#1d2a33;--suave:#5d6d78;--fundo:#f3f6f8}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:var(--fundo);color:var(--texto);display:flex;flex-direction:column}
-.header-nav{display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:var(--escuro);flex:none}
-.home-button{color:#fff;text-decoration:none;font-size:14px;padding:6px 12px;border-radius:8px;background:rgba(255,255,255,.08);border:0;cursor:pointer;font-family:inherit}
-.home-button:hover{background:rgba(255,255,255,.16)}
-body.embed .header-nav{display:none}
-.app{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
-.chat{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--borda)}
-.mensagens{flex:1;overflow-y:auto;padding:24px 24px 8px}
-.msg{max-width:780px;margin:0 auto 14px;display:flex;gap:10px}
-.msg .av{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px}
-.msg.agente .av{background:var(--escuro);color:var(--azul);font-weight:700}
-.msg.voce{flex-direction:row-reverse}
-.msg.voce .av{background:var(--azul);color:#fff}
-.balao{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:10px 14px;font-size:14.5px;line-height:1.55;min-width:0;overflow-wrap:anywhere}
-.msg.voce .balao{background:#e6f7fd;border-color:#bfe9f7;white-space:pre-wrap}
-.balao p{margin:0 0 8px}.balao p:last-child{margin-bottom:0}
-.balao ul,.balao ol{margin:4px 0 8px;padding-left:20px}
-.balao code{background:#eef3f6;padding:1px 5px;border-radius:4px;font-size:13px}
-.balao table{border-collapse:collapse;margin:6px 0;font-size:13px}
-.balao td,.balao th{border:1px solid var(--borda);padding:4px 8px;text-align:left;vertical-align:top}
-.balao th{background:#f6f9fb}
-.balao td.num{text-align:right;white-space:nowrap}
-.balao h3,.balao h4{margin:10px 0 4px;font-size:14.5px}
-.balao pre.formula{background:#f6f9fb;border:1px solid var(--borda);border-radius:8px;padding:8px 10px;font-size:12.5px;overflow-x:auto;margin:6px 0 8px}
-.ferramenta{font-size:12.5px;color:var(--suave);margin:4px 0}
-.digitando{color:var(--suave);font-size:13px}
-.boasvindas{max-width:780px;margin:30px auto;text-align:center;color:var(--suave)}
-.boasvindas h1{color:var(--texto);font-size:24px;margin:0 0 6px}.boasvindas h1 span{color:var(--azul)}
-.sugestoes{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
-.sugestoes button{background:#fff;border:1px solid var(--borda);border-radius:999px;padding:7px 14px;font-size:13px;color:var(--texto);cursor:pointer;font-family:inherit}
-.sugestoes button:hover{border-color:var(--azul)}
-.entrada{flex:none;padding:12px 24px 18px}
-.caixa{max-width:780px;margin:0 auto;display:flex;gap:8px;background:#fff;border:1px solid var(--borda);border-radius:14px;padding:8px}
-.caixa textarea{flex:1;border:0;resize:none;font:inherit;font-size:14.5px;padding:6px 8px;max-height:180px;outline:none;color:var(--texto);background:transparent}
-.caixa button{background:var(--azul);color:#fff;border:0;border-radius:10px;padding:0 18px;font-weight:600;cursor:pointer;font-family:inherit}
-.caixa button[disabled]{background:#9fb3bf;cursor:not-allowed}
-.nota{max-width:780px;margin:6px auto 0;font-size:11.5px;color:var(--suave);text-align:center}
-.painel{overflow-y:auto;padding:20px;background:#fff}
-.painel h2{font-size:15px;margin:0 0 4px}
-.painel .vazio{color:var(--suave);font-size:13px;line-height:1.5}
-.baixar{display:inline-block;margin:10px 0 14px;background:var(--azul);color:#fff;text-decoration:none;padding:9px 14px;border-radius:8px;font-weight:600;font-size:14px}
-.slides figure{margin:0 0 12px}
-.slides img{width:100%;border-radius:8px;border:1px solid var(--borda);display:block;cursor:zoom-in}
-.slides figcaption{font-size:12px;color:var(--suave);margin-top:3px}
-.opcoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.opcoes button{background:#fff;border:1px solid var(--azul);color:#0a7ea4;border-radius:999px;padding:6px 14px;font-size:13.5px;cursor:pointer;font-family:inherit;font-weight:600}
-.opcoes button:hover{background:#e6f7fd}
-.opcoes button[disabled]{opacity:.45;cursor:default}
-.opcoes input{width:110px;padding:6px 10px;border:1px solid var(--borda);border-radius:8px;font:inherit;font-size:14px}
-.opcoes label{font-size:13px;color:var(--suave);align-self:center}
-.rapida{display:inline-block;margin-top:8px;font-size:11.5px;color:#047857;background:#e7f8f1;border-radius:999px;padding:2px 10px}
-.ficha{border:1px solid var(--borda);border-radius:10px;padding:10px 12px;margin:0 0 18px;font-size:13px}
-.ficha h3{font-size:13px;margin:0 0 6px;color:var(--suave);font-weight:600}
-.ficha dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0}
-.ficha dt{color:var(--suave)}.ficha dd{margin:0;font-weight:600}
-.ficha dd.falta{color:#b45309;font-weight:400}
-.zoom{position:fixed;inset:0;background:rgba(10,20,28,.85);display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
-.zoom img{max-width:100%;max-height:100%;border-radius:8px}
-@media (max-width:900px){.app{grid-template-columns:1fr}.painel{border-top:1px solid var(--borda)}.chat{border-right:0}}
-`;
+// estilo da página: views/tema.js (escuro, roxo e azul)
+const { STYLES, TEMA } = require('./tema');
 
 const SCRIPT = `
 (function(){
@@ -117,7 +55,7 @@ const SCRIPT = `
   function bolha(quem){
     var bv = $('boasvindas'); if (bv) bv.remove();
     var d = document.createElement('div'); d.className = 'msg ' + quem;
-    var av = document.createElement('div'); av.className = 'av'; av.textContent = quem === 'voce' ? 'Eu' : 'Y';
+    var av = document.createElement('div'); av.className = 'av'; av.textContent = quem === 'voce' ? 'Eu' : '✦';
     var b = document.createElement('div'); b.className = 'balao';
     d.appendChild(av); d.appendChild(b); $('mensagens').appendChild(d); rolar();
     return b;
@@ -301,24 +239,28 @@ function paginaGerador(opts) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gerador de ATE - Yank Solutions</title>
-<style>${STYLES}${carregamento.CSS}</style>
+<style>${STYLES}${carregamento.CSS}${TEMA}</style>
 <script>window.__yInicio = Date.now();</script>
 </head>
 <body class="${embed ? 'embed' : ''}">
 ${carregamento.VINHETA}
 <div class="header-nav">
-  <a class="home-button" href="/${sufixo}">&larr; Menu Principal</a>
-  <button class="home-button" id="nova" type="button">＋ Nova conversa</button>
+  <div class="marca-topo"><i>✦</i><span>Gerador de ATE</span></div>
+  <div class="nav-acoes">
+    <a class="home-button" href="/${sufixo}">&larr; Menu Principal</a>
+    <button class="home-button" id="nova" type="button">＋ Nova conversa</button>
+  </div>
 </div>
 <div class="app">
   <section class="chat">
     <div class="mensagens" id="mensagens">
       <div class="boasvindas" id="boasvindas">
-        <h1>Gerador de <span>ATE</span></h1>
+        <div class="selo">✦ assistente de apresentações</div>
+        <h1>Monte o ATE do trimestre<br><span>conversando</span></h1>
         <p>Converse com o agente: diga o cliente e o trimestre, responda o que ele perguntar e peça ajustes.<br>
         Ele consulta planilha, banco e GLPI (só leitura) e o vault, e gera no modelo oficial.</p>
         <div class="sugestoes">
-          <button type="button" data-texto="ATE da , abril a junho de 2026. Tempo manual  min por item, custo/hora R$ ">Começar um ATE</button>
+          <button type="button" data-texto="ATE da , abril a junho de 2026. Tempo manual  min por item, custo/hora R$ ">✦ Começar um ATE</button>
           <button type="button" data-enviar="1" data-texto="Quais slides o ATE tem?">⚡ Quais slides o ATE tem?</button>
           <button type="button" data-enviar="1" data-texto="O que você precisa de mim?">⚡ O que você precisa de mim?</button>
           <button type="button" data-enviar="1" data-texto="De onde vem a disponibilidade?">⚡ De onde vem a disponibilidade?</button>
@@ -328,7 +270,7 @@ ${carregamento.VINHETA}
     <div class="entrada">
       <div class="caixa">
         <textarea id="texto" rows="1" placeholder="Escreva para o agente… (Enter envia, Shift+Enter quebra linha)"></textarea>
-        <button id="enviar" type="button">Enviar</button>
+        <button id="enviar" type="button">Enviar <span aria-hidden="true">➜</span></button>
       </div>
       <div class="nota">O agente pode errar: confira os números na conferência antes de mandar ao cliente.</div>
     </div>
