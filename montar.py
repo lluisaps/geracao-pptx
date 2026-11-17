@@ -289,14 +289,24 @@ def resolver_robos(caminho, cliente):
     for l in linhas:
         clientes.setdefault(normalizar(l["cliente"]), []).append(l)
 
+    # Pelo chat do portal (ATE_PASTA_ESCRITA definida) a carteira NÃO sai:
+    # nada de listar clientes em erro, e busca por pedaço do nome só com 3+
+    # letras — senão dava para garimpar os clientes letra por letra.
+    no_chat = bool(os.environ.get("ATE_PASTA_ESCRITA"))
     achados = [k for k in clientes if k == alvo]
-    if not achados:
+    if not achados and (len(alvo) >= 3 or not no_chat):
         achados = [k for k in clientes if alvo in k or k in alvo]
     if not achados:
+        if no_chat:
+            sys.exit("o cliente %r não está na planilha. Confira o nome "
+                     "(como está na planilha de robôs)." % cliente)
         sys.exit("o cliente %r não está na planilha. Clientes disponíveis:\n  %s"
                  % (cliente, "\n  ".join(sorted(
                      {l["cliente"] for l in linhas}))))
     if len(achados) > 1:
+        if no_chat:
+            sys.exit("o nome %r casa com %d clientes da planilha. Escreva o "
+                     "nome completo." % (cliente, len(achados)))
         sys.exit("o nome %r casa com mais de um cliente da planilha: %s.\n"
                  "      Seja mais específica." % (cliente, ", ".join(achados)))
 
@@ -535,6 +545,8 @@ def casar_dossie(dossies, cliente):
         return parciais[0]
     if not parciais:
         return None
+    if os.environ.get("ATE_PASTA_ESCRITA"):         # chat: sem listar arquivos
+        sys.exit("mais de um dossiê casa com %r. Escreva o nome completo." % cliente)
     sys.exit("mais de um dossiê casa com %r:\n  %s\n"
              "      Desempate no nome do cliente."
              % (cliente, "\n  ".join(d[0] for d in parciais)))
@@ -749,12 +761,51 @@ def valor_gerado(soma, baldes, cfg):
         itens += n
     if alvo and not entregas:
         print("ATENÇÃO: nenhum status do valor-local.json apareceu no período.")
-    return OrderedDict([
+    bloco = OrderedDict([
         ("itens_entregues", itens),
         ("minutos_por_item", cfg.get("minutos_por_item")),
         ("custo_hora", cfg.get("custo_hora")),
         ("entregas", entregas),
     ])
+    # Sem tempo/custo do cliente, entra a REFERÊNCIA BASE (_referencia do
+    # valor-local.json) — marcada como estimativa no slide e avisada a quem
+    # pediu o ATE. Campo que o cliente informou nunca é trocado.
+    ref = referencia_valor()
+    usados = []
+    if ref:
+        for campo in ("minutos_por_item", "custo_hora"):
+            if bloco[campo] is None and ref.get(campo) is not None:
+                bloco[campo] = ref[campo]
+                usados.append(campo)
+    if usados:
+        partes = []
+        if "minutos_por_item" in usados:
+            partes.append("tempo manual de %s min por item" % decimal_br(ref["minutos_por_item"]))
+        if "custo_hora" in usados:
+            partes.append("custo de R$ %s/h" % decimal_br(ref["custo_hora"], 2))
+        bloco["origem"] = ("da referência base, a confirmar com o cliente (%s)" % " e ".join(partes))
+        bloco["estimativa_base"] = usados
+        print("\nVALOR ESTIMADO: o cliente não informou %s. Usei a referência base: %s.\n"
+              "  Base: %s. Avise quem pediu o ATE que é estimativa."
+              % (" nem ".join("o tempo manual" if c == "minutos_por_item" else "o custo/hora" for c in usados),
+                 " e ".join(partes), ref.get("fonte", "referência interna")))
+    return bloco
+
+
+def decimal_br(v, casas=1):
+    t = ("{:,.%df}" % casas).format(float(v))
+    t = t.replace(",", "X").replace(".", ",").replace("X", ".")
+    return t[:-2] if casas and t.endswith(",0") else t
+
+
+def referencia_valor():
+    """O bloco "_referencia" do valor-local.json: tempo e custo de um
+    cliente com dados reais, usados como estimativa para quem não informou.
+    Fica no arquivo LOCAL (é dado de cliente). Sem ele, "a confirmar"."""
+    if not os.path.exists(VALOR_LOCAL):
+        return None
+    ref = json.load(io.open(VALOR_LOCAL, encoding="utf-8")).get("_referencia")
+    return ref if isinstance(ref, dict) else None
 
 
 def dados_glpi(cliente, ini, fim, codigos):

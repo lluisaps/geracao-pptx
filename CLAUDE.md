@@ -41,8 +41,11 @@ vence qualquer divergência — diga qual foi.
 - **Nenhum dado de cliente em commit.** Nome de cliente, código de robô, nome
   de tabela, volumes, tempo manual e custo/hora ficam nos arquivos locais do
   `.gitignore`. Os .md de `conhecimento/` são genéricos de propósito.
-- **Nunca invente número.** Sem tempo manual ou custo/hora do cliente o
-  cartão sai "a confirmar". Mês zerado em gráfico é alerta, não resultado.
+- **Nunca invente número.** Sem tempo manual ou custo/hora do cliente, entra
+  a **referência base** marcada como estimativa no slide — e você **avisa**
+  com a conta (padrão em
+  [02-valor-gerado.md](conhecimento/02-valor-gerado.md)). Mês zerado em
+  gráfico é alerta, não resultado.
 - **Nunca escreva nome de outro cliente** no slide (oportunidades no segmento
   saem só como assunto).
 - **Slides 6 a 8 saem das evidências** (`evidencias.py`): não pergunte esses

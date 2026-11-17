@@ -15,8 +15,32 @@ economia          = horas poupadas × custo/hora da equipe
 
 - **Exceção de negócio não entra nas horas**: não foi trabalho poupado.
 - **Tempo manual e custo/hora são do cliente.** Vêm do cabeçalho do pedido e
-  vão para o `valor-local.json`, por código de robô. Em branco: "a confirmar".
-  Nunca use tempo padrão, nunca copie de outro robô, nunca deduza.
+  vão para o `valor-local.json`, por código de robô.
+- **Sem o dado do cliente, entra a REFERÊNCIA BASE — sempre como
+  estimativa.** O bloco `_referencia` do `valor-local.json` (local) guarda o
+  tempo e o custo de um cliente com dados reais. O `montar.py` completa só o
+  campo que faltar, grava `valor_gerado.origem` e `estimativa_base`, e o
+  slide mostra "estimativa" no cartão de horas, "(referência base)" no de
+  economia, o subtítulo do slide 3 e a nota de rodapé. Campo informado pelo
+  cliente nunca é trocado pela referência.
+- **Quem gera o ATE avisa a gestora**, com a conta, no padrão: *"Nesse slide
+  ainda não tenho o tempo manual e o custo/hora do cliente, então fiz um
+  cálculo base com 1,5 min por item e R$ 5,45/h (referência de um cliente
+  com dados reais: 400 itens/dia por colaborador, salário de R$ 1.200 ÷
+  220 h/mês) e estimei N h ≈ D dias úteis e R$ X. Quando o cliente informar,
+  eu troco."*
+
+### A referência base (como foi calculada)
+
+```
+tempo manual  = 1,5 min por item           (1 colaborador faz 400 itens/dia)
+custo/hora    = R$ 1.200 ÷ 220 h/mês       (CLT 44 h/semana) = R$ 5,45/h
+conferência   = 400 itens × 1,5 min = 10 h/dia = 220 h ÷ 22 dias úteis  ✓
+custo/item    = 1,5 min × R$ 5,45/h = R$ 0,136
+```
+
+O salário é sem encargos: a economia é conservadora. Se o cliente informar o
+custo com encargos, ele vale no lugar.
 - Se o número foi combinado internamente e não veio do cliente, preencha
   `valor_gerado.origem` (ex.: "estimados pela equipe Yank") — a nota de rodapé
   muda de acordo.

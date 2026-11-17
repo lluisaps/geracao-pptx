@@ -302,10 +302,16 @@ def _texto(slide, nome, texto, tamanho=None, negrito=False):
     _estilo(p, tamanho, negrito)
 
 
-def slide_valor(slide, itens, minutos, horas, custo, pct_disp, detalhe_disp, disp):
+def dinheiro(v):
+    """5.45 -> '5,45'; 55 -> '55' (custo/hora sem perder os centavos)."""
+    return milhar(v) if float(v).is_integer() else decimal_br(v, 2)
+
+
+def slide_valor(slide, itens, minutos, horas, custo, pct_disp, detalhe_disp, disp, estimado=False):
     """Tipo 'números' do modelo: horas, economia e disponibilidade abertas."""
     cabecalho(slide, "Valor Gerado", "Horas e Valor **Financeiro**",
-              "Como chegamos aos números do trimestre")
+              "Estimativa com a referência base — a confirmar com o cliente" if estimado
+              else "Como chegamos aos números do trimestre")
     casas = 0 if float(minutos).is_integer() else 1
     _texto(slide, "Cabecalho Horas", "Horas economizadas")
     _texto(slide, "Numero Horas", "%s h" % milhar(horas), 28, True)
@@ -317,13 +323,13 @@ def slide_valor(slide, itens, minutos, horas, custo, pct_disp, detalhe_disp, dis
     _texto(slide, "Cabecalho Economia", "Valor financeiro")
     if custo:
         _texto(slide, "Numero Economia", reais(horas * custo), 28, True)
-        _texto(slide, "Legenda Economia", "%s h × custo médio da equipe"
+        _texto(slide, "Legenda Economia", ("%s h × custo de referência" if estimado else "%s h × custo médio da equipe")
                % milhar(horas), 9)
     else:
         _texto(slide, "Numero Economia", A_CONFIRMAR, 20, True)
         _texto(slide, "Legenda Economia", "falta o custo/hora médio da equipe", 9)
     _texto(slide, "Pilula Economia",
-           "R$ %s/h" % milhar(custo) if custo else "estimativa", 11)
+           "R$ %s/h" % dinheiro(custo) if custo else "estimativa", 11)
 
     _texto(slide, "Cabecalho Disponibilidade", "Disponibilidade")
     _texto(slide, "Numero Disponibilidade", pct_disp,
@@ -453,13 +459,17 @@ def gerar(params, saida):
     itens = v.get("itens_entregues")
     minutos = v.get("minutos_por_item")
     custo = v.get("custo_hora")
+    # tempo/custo vindos da REFERÊNCIA BASE (cliente não informou): o slide
+    # diz "estimativa" em vez de passar o número como se fosse do cliente
+    estimado = set(v.get("estimativa_base") or [])
     horas = itens * minutos / 60.0 if itens and minutos else None
     if horas is not None:
         casas = 0 if float(minutos).is_integer() else 1
         # o equivalente em dias úteis mora AQUI, junto das horas: é a mesma
         # grandeza em outra unidade (8 h/dia), e o cartão já diz a base
         preencher_cartao(s[1], "Horas", "%s h" % milhar(horas),
-                         "horas de trabalho poupadas",
+                         "horas poupadas · estimativa" if "minutos_por_item" in estimado
+                         else "horas de trabalho poupadas",
                          "≈ %s dias úteis · %s min por item"
                          % (milhar(horas / 8), decimal_br(minutos, casas)))
     else:
@@ -467,8 +477,9 @@ def gerar(params, saida):
                          "falta o tempo manual por item")
     if horas is not None and custo:
         preencher_cartao(s[1], "Economia", reais(horas * custo), "economia estimada",
-                         "%s h × R$ %s/h de custo operacional"
-                         % (milhar(horas), milhar(custo)))
+                         "%s h × R$ %s/h%s"
+                         % (milhar(horas), dinheiro(custo),
+                            " (referência base)" if estimado else " de custo operacional"))
     else:
         preencher_cartao(s[1], "Economia", A_CONFIRMAR, "economia estimada",
                          "falta o custo/hora da equipe" if horas is not None
@@ -584,7 +595,7 @@ def gerar(params, saida):
     if "valor" in papeis:
         if horas is not None and "valor" not in ocultar:
             slide_valor(papeis["valor"], itens, minutos, horas, custo,
-                        pct_disp, detalhe_disp, disp)
+                        pct_disp, detalhe_disp, disp, estimado=bool(estimado))
         else:
             fora.append("valor")
     if "volume" in papeis:
