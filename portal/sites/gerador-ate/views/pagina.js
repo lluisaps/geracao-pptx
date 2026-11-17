@@ -253,6 +253,7 @@ const SCRIPT = `
           else if (ev.tipo === 'opcoes') opcoesProntas = ev.opcoes;
           else if (ev.tipo === 'rapida') fonteRapida = ev.fonte;
           else if (ev.tipo === 'ficha') mostrarFicha(ev.ficha);
+          else if (ev.tipo === 'substituir') { corpo = ev.texto; desenhar(false); }
           else if (ev.tipo === 'aviso') { corpo += (corpo ? '\\n\\n' : '') + ev.texto; }
           else if (ev.tipo === 'erro') { corpo += '\\n\\n**Erro:** ' + ev.erro; }
         });

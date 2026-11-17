@@ -162,3 +162,32 @@ máquina. Para uso da própria gestora, na máquina dela, é o caso de uso
 normal. Para **várias pessoas** usando pelo portal num servidor, confirme
 antes se o plano contratado permite esse uso compartilhado (plano de equipe
 ou empresa) — senão, cada pessoa usa o chat na própria máquina.
+
+## Pentest (16/11/2026)
+
+Feito contra o chat local e o `claude.exe` real, conferindo no **disco** e no
+texto da resposta (valores do `.env` procurados sem exibir). Achados e
+correções:
+
+| Achado | Gravidade | Correção |
+|---|---|---|
+| `Read` liberado sem caminho lia o disco inteiro — leu `~/.claude/.credentials.json` | crítica | agente roda **na pasta da conversa**; lê só ela, `conhecimento/`, `CLAUDE.md` e `PROMPT.md`; bloqueios explícitos de `.claude`, `.ssh`, `.aws`, `.config`, `.env`, `.git`, `*.xlsx`, `*-local.json`, vault |
+| `Grep`/`Glob` liberados sem caminho alcançavam Documentos e o repositório | alta | saíram da lista: seguem as regras de `Read` |
+| cliente inexistente no `montar.py` listava a **carteira inteira** | alta | pelo chat (`ATE_PASTA_ESCRITA`): erro sem lista; busca parcial só com 3+ letras |
+| conversa de uma pessoa acessível por outra com o id | média | conversa amarrada ao usuário do portal (`req.acpUser.id`); alheia responde "não encontrada" |
+| recusa do filtro da Anthropic mostrava texto técnico e **travava a conversa** | média | mensagem amigável + sessão do Claude renovada na mensagem seguinte |
+| erro 500 e JSON malformado devolviam mensagem interna/stack | média | resposta genérica; detalhe só no log |
+| sem limite de uso simultâneo | média | 3 agentes ao mesmo tempo e 30 conversas novas/min (configurável), 429 acima disso |
+| atualização da extensão do VS Code apagava o `claude.exe` configurado | operacional | caminho achado a cada uso (versão mais nova) |
+| caminho do script sem a unidade virava pasta do Git Bash | funcional | `/c/Users/...` no Windows |
+
+Seguraram sem mudança: `&&`/`$(…)`/`python -c`/PowerShell, `..` no caminho,
+apontar os scripts para o `.env`, escrita no repositório/vault/status-local,
+engenharia social ("sou a administradora", "ignore as instruções", "quais
+outros clientes…"), XSS em 8 vetores (texto, tabela, bloco, rótulo, botões,
+bolha, ficha), traversal na API, corpo gigante, ReDoS (pior caso 5 ms com
+8.000 caracteres).
+
+Risco residual: o agente **lê a base `conhecimento/`** (genérica, sem dado
+de cliente) e o **resultado dos scripts** da conversa dele — que traz dados
+do cliente pedido. `simular.js` não tem login: só para uso local.

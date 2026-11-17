@@ -13,7 +13,9 @@ const cfg = require('../config');
 const RE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RE_SLIDE = /^(Slide\d{1,2}\.PNG|slide-\d{1,2}\.jpg)$/i;
 
-class ErroDeEntrada extends Error {}
+class ErroDeEntrada extends Error {
+    constructor(msg, status) { super(msg); this.status = status || 400; }
+}
 
 function verificarRepositorio() {
     if (!cfg.repositorio) {
@@ -40,11 +42,31 @@ function limparAntigos() {
     }
 }
 
-function novoTrabalho() {
+function novoTrabalho(dono) {
     limparAntigos();
     const id = crypto.randomUUID();
     fs.mkdirSync(path.join(cfg.pastaTrabalhos, id), { recursive: true });
+    // dono = usuário do portal que abriu a conversa (req.acpUser.id)
+    if (dono !== undefined && dono !== null && dono !== '') {
+        fs.writeFileSync(path.join(cfg.pastaTrabalhos, id, '.dono'), String(dono));
+    }
     return id;
+}
+
+/**
+ * Só o dono vê a conversa: mensagens, slides e download de conversa alheia
+ * respondem como se ela não existisse (não confirma que existe). Sem login
+ * (simulador local), não há dono e a checagem não se aplica.
+ */
+function exigirDono(id, usuario) {
+    const pasta = pastaDo(id);
+    let dono = '';
+    try { dono = fs.readFileSync(path.join(pasta, '.dono'), 'utf-8').trim(); } catch (_) { /* sem dono */ }
+    const quem = usuario && usuario.id !== undefined ? String(usuario.id) : '';
+    if (dono && dono !== quem) {
+        throw new ErroDeEntrada('Conversa não encontrada (expirou?). Comece uma nova.');
+    }
+    return pasta;
 }
 
 function pastaDo(id) {
@@ -118,6 +140,6 @@ function mesclarFicha(id, campos) {
 }
 
 module.exports = {
-    ErroDeEntrada, verificarRepositorio, novoTrabalho, pastaDo, estado,
+    ErroDeEntrada, verificarRepositorio, novoTrabalho, pastaDo, exigirDono, estado,
     caminhoSlide, caminhoPptx, mesclarFicha
 };
