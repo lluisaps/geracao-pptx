@@ -3,13 +3,14 @@ const { getGlobalScripts } = require('../../../core/globalScripts');
 const carregamento = require('./carregamento');
 
 // estilo da página: views/tema.js (escuro, roxo e azul)
-const { STYLES, TEMA } = require('./tema');
+const { STYLES, TEMA, ICONE } = require('./tema');
 
 const SCRIPT = `
 (function(){
   var BASE = '/gerador-ate/api';
   var $ = function(id){ return document.getElementById(id); };
   var conversa = null, ocupado = false;
+  var ICONE_AV = ${JSON.stringify(ICONE)};
 
   function esc(t){ return t.replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function inline(t){
@@ -55,7 +56,7 @@ const SCRIPT = `
   function bolha(quem){
     var bv = $('boasvindas'); if (bv) bv.remove();
     var d = document.createElement('div'); d.className = 'msg ' + quem;
-    var av = document.createElement('div'); av.className = 'av'; av.textContent = quem === 'voce' ? 'Eu' : '✦';
+    var av = document.createElement('div'); av.className = 'av'; if (quem === 'voce') av.textContent = 'Eu'; else av.innerHTML = ICONE_AV;
     var b = document.createElement('div'); b.className = 'balao';
     d.appendChild(av); d.appendChild(b); $('mensagens').appendChild(d); rolar();
     return b;
@@ -245,7 +246,7 @@ function paginaGerador(opts) {
 <body class="${embed ? 'embed' : ''}">
 ${carregamento.VINHETA}
 <div class="header-nav">
-  <div class="marca-topo"><i>✦</i><span>Gerador de ATE</span></div>
+  <div class="marca-topo"><i>${ICONE}</i><span>Gerador de ATE</span></div>
   <div class="nav-acoes">
     <a class="home-button" href="/${sufixo}">&larr; Menu Principal</a>
     <button class="home-button" id="nova" type="button">＋ Nova conversa</button>
@@ -255,12 +256,12 @@ ${carregamento.VINHETA}
   <section class="chat">
     <div class="mensagens" id="mensagens">
       <div class="boasvindas" id="boasvindas">
-        <div class="selo">✦ assistente de apresentações</div>
+        <div class="selo">Assistente de apresentações</div>
         <h1>Monte o ATE do trimestre<br><span>conversando</span></h1>
         <p>Converse com o agente: diga o cliente e o trimestre, responda o que ele perguntar e peça ajustes.<br>
         Ele consulta planilha, banco e GLPI (só leitura) e o vault, e gera no modelo oficial.</p>
         <div class="sugestoes">
-          <button type="button" data-texto="ATE da , abril a junho de 2026. Tempo manual  min por item, custo/hora R$ ">✦ Começar um ATE</button>
+          <button type="button" data-texto="ATE da , abril a junho de 2026. Tempo manual  min por item, custo/hora R$ ">Começar um ATE</button>
           <button type="button" data-enviar="1" data-texto="Quais slides o ATE tem?">⚡ Quais slides o ATE tem?</button>
           <button type="button" data-enviar="1" data-texto="O que você precisa de mim?">⚡ O que você precisa de mim?</button>
           <button type="button" data-enviar="1" data-texto="De onde vem a disponibilidade?">⚡ De onde vem a disponibilidade?</button>

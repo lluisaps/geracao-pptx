@@ -49,10 +49,12 @@ sem banco).
 
 ## Visual
 
-Tema escuro com **roxo e azul** (`views/tema.js`): fundo com brilhos roxo e
-azul, superfícies de vidro, gradiente roxo → azul na mensagem da pessoa, no
-botão de enviar, no avatar do assistente e no botão de baixar. As cores
-ficam em variáveis no `:root`; o `TEMA` recolore as telas de carregamento.
+Tema **claro** com **roxo e azul** de destaque (`views/tema.js`): fundo
+branco-lavanda com brilhos suaves, cartões e balões brancos com sombra leve,
+gradiente roxo → azul na mensagem da pessoa, no botão de enviar, no botão de
+baixar e na trilha de etapas. O assistente é um **robozinho** (SVG em
+`ICONE`), no avatar e na marca do topo. Cores em variáveis no `:root`; o
+`TEMA` recolore as telas de carregamento.
 
 ## Telas de carregamento
 
