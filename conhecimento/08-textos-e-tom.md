@@ -38,14 +38,14 @@ maiores causas de chamado: instabilidade de portal, queda da VPN…".
 
 ## Oportunidades (slide 8)
 
-Reescreva o assunto do vault como oportunidade para este cliente:
+Reescreva o assunto (FEATURE do Oráculo) como oportunidade para este cliente:
 
-| Vault | Slide |
+| Oráculo | Slide |
 |---|---|
 | `Atendimento - NPS` | **NPS**: coleta e consolidação automática das notas de recomendação. |
 | `Atendimento - pesquisa de satisfação` | **Pesquisa de satisfação** automatizada com os clientes atendidos. |
 
-Não acrescente **o que a automação faz** se a nota do vault não disser: o
+Não acrescente **o que a automação faz** se o Oráculo não disser: o
 assunto e a contagem bastam ("**Fechamento de carga** automatizado, já em
 operação em outro cliente do segmento").
 

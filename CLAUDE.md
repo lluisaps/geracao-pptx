@@ -50,8 +50,13 @@ vence qualquer divergência — diga qual foi.
   saem só como assunto).
 - **Slides 6 a 8 saem das evidências** (`evidencias.py`): não pergunte esses
   textos à gestora; mostre as evidências e reescreva só o que tiver `REVISAR`.
-- **Escopo só do Obsidian** (dossiê ou nota do robô, seção Objetivo). Sem
-  nota, pare e peça o texto.
+- **Escopo só do Oráculo** (campo `objetivo` do projeto, via `oraculo.py`).
+  Sem projeto, pare e peça o texto. O Oráculo substituiu o Obsidian.
+- **Contrato nunca.** Colunas `*_enc` do Oráculo (mensalidade, setup,
+  vigência…) não entram em consulta nem em slide.
+- **Sem tempo manual do cliente, estime pela mão de obra do robô** (Oráculo)
+  e grave só depois do ok da gestora — padrão em
+  [02-valor-gerado.md](conhecimento/02-valor-gerado.md).
 - **Um ATE é de um robô.** Cliente com vários robôs: liste e pergunte.
 - **Mostre antes de gerar** o que o [PROMPT.md](PROMPT.md) manda mostrar.
 
@@ -63,11 +68,11 @@ vence qualquer divergência — diga qual foi.
 | fórmulas de horas, dias úteis, economia, disponibilidade | [02-valor-gerado.md](conhecimento/02-valor-gerado.md) |
 | como consultar execuções no banco | [03-banco-de-execucoes.md](conhecimento/03-banco-de-execucoes.md) |
 | chamados, SLA, entidades, API do GLPI | [04-glpi.md](conhecimento/04-glpi.md) |
-| escopo, notas de robô, oportunidades no segmento | [05-vault-obsidian.md](conhecimento/05-vault-obsidian.md) |
+| escopo, Oráculo, oportunidades no segmento, contexto da mão de obra | [05-oraculo.md](conhecimento/05-oraculo.md) |
 | a planilha cliente → robô → tabela | [06-planilha-de-robos.md](conhecimento/06-planilha-de-robos.md) |
 | status, assertividade, o que é falha de quem | [07-status-e-assertividade.md](conhecimento/07-status-e-assertividade.md) |
 | como escrever os textos dos slides | [08-textos-e-tom.md](conhecimento/08-textos-e-tom.md) |
-| de onde saem os textos dos slides 6, 7 e 8 (GLPI, git, vault, banco) | [11-evidencias-do-trimestre.md](conhecimento/11-evidencias-do-trimestre.md) |
+| de onde saem os textos dos slides 6, 7 e 8 (GLPI, git, Oráculo, banco) | [11-evidencias-do-trimestre.md](conhecimento/11-evidencias-do-trimestre.md) |
 | o que você não pode fazer | [09-limites-e-seguranca.md](conhecimento/09-limites-e-seguranca.md) |
 | a tela no portal (site gerador-ate) | [10-integracao-portal.md](conhecimento/10-integracao-portal.md) |
 

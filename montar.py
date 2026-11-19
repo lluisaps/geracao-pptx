@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Monta o params.json a partir da planilha, do dossiê e dos dois scripts.
+"""Monta o params.json a partir da planilha, do Oráculo e dos dois scripts.
 
     python montar.py "<cliente>" <AAAA-MM inicial> <AAAA-MM final> [opções]
     python montar.py "<cliente>" 2026-04 2026-06
@@ -11,27 +11,26 @@
                             em dois fluxos, por exemplo)
     --competencia <Mmm/AA>  padrão: o último mês do trimestre
     --planilha <caminho>    padrão: a única .xlsx ao lado deste script
-    --vault <caminho>       padrão: o vault que o Obsidian registrou
     --saida <arquivo>       padrão: params.json, ao lado deste script
-    --sem-banco             não consulta banco nem GLPI; monta só o que sai
-                            da planilha e do dossiê (útil para conferir os
-                            textos antes de gastar consulta)
+    --sem-banco             não consulta execuções nem GLPI; monta só o que
+                            sai da planilha e do Oráculo (útil para conferir
+                            os textos antes de gastar consulta)
 
 Nenhum caminho é presumido. O projeto é onde este arquivo está; a planilha é
-a .xlsx que estiver junto dele; o vault sai do registro do próprio Obsidian
-(ou, na falta dele, da pasta que tiver um .obsidian dentro). Nada disso muda
-o código de uma máquina para outra.
+a .xlsx que estiver junto dele; o Oráculo está no mesmo banco do .env. Nada
+disso muda o código de uma máquina para outra.
 
 O que o script resolve sozinho:
 
     planilha  ->  tabela(s) do robô, se as linhas somam, se há quebra
-    dossiê    ->  escopo do robô (faixa do slide 2)
+    Oráculo   ->  escopo do robô (faixa do slide 2), código pela tabela,
+                  contexto da mão de obra e repositório (oraculo.py)
     banco     ->  grafico_execucoes, assertividade e as entregas do
                   trimestre (status de sucesso), via execucoes.py
     GLPI      ->  grafico_sla, via glpi_sla.py --tudo, e a disponibilidade
                   estimada pelos chamados de Sustentação do robô
-    vault     ->  automações do mesmo segmento em OUTROS clientes, sem nome
-                  de cliente (slide 5, coluna da direita)
+    Oráculo   ->  automações do mesmo segmento em OUTROS clientes, sem nome
+                  de cliente (oportunidades no segmento)
     valor-local.json -> tempo manual por item, custo/hora e a frase de cada
                   status de entrega, por robô (fora do git: é dado de cliente)
 
@@ -45,9 +44,10 @@ O que ele NÃO resolve, e marca com REVISAR no params.json:
     melhorias           são do trimestre: o script só conta os chamados de
                         Melhoria e de Sustentação do robô, como pista
     proximas_evolucoes  a coluna da esquerda é do robô e não sai de fonte; a
-                        da direita sai do vault e precisa virar oportunidade
+                        da direita sai do Oráculo e precisa virar oportunidade
 
-Nada de valor de contrato, mensalidade, ROI ou contato sai do dossiê.
+Nada de valor de contrato, mensalidade, ROI ou contato: as colunas *_enc do
+Oráculo nunca são lidas (ver oraculo.py).
 """
 import io
 import json
@@ -57,7 +57,7 @@ import sys
 import unicodedata
 from collections import OrderedDict
 
-# O console do Windows é cp1252 e os dossiês têm seta, travessão e ↔: sem
+# O console do Windows é cp1252 e os textos têm seta, travessão e ↔: sem
 # isto um print do texto original derruba o script no meio do relatório.
 try:
     sys.stdout.reconfigure(errors="replace")
@@ -93,7 +93,7 @@ NAO_E_COLUNA = ("coluna", "colunas", "cada", "aqui", "essa", "esse", "por",
 def normalizar(texto):
     """Sem acento, sem caixa, sem pontuação — para casar nomes que divergem.
 
-    A planilha e o dossiê grafam a mesma razão social de formas diferentes: um
+    A planilha e o Oráculo grafam a mesma razão social de formas diferentes: um
     escreve "&" onde o outro escreve "e", e um acentua onde o outro não acentua.
     Por isso o "&" vira " e " antes de qualquer comparação.
     """
@@ -105,7 +105,7 @@ def normalizar(texto):
 
 def mesmo_codigo(a, b):
     """O mesmo robô aparece com as letras do código embaralhadas entre a
-    planilha e o dossiê. Casa pelo número e pelo conjunto de letras."""
+    planilha e o Oráculo. Casa pelo número e pelo conjunto de letras."""
     a, b = (a or "").upper(), (b or "").upper()
     if not a or not b:
         return False
@@ -396,84 +396,7 @@ def escolher_robo(robos, pedido):
     return achados[0]
 
 
-# ------------------------------------------------------------------ dossiê
-def _registro_do_obsidian():
-    """O arquivo onde o próprio Obsidian lista os vaults abertos.
-
-    É a fonte certa para descobrir o caminho: quem escreve nele é o
-    aplicativo, em cada máquina, com a pasta que aquele usuário escolheu.
-    """
-    casa = os.path.expanduser("~")
-    if sys.platform.startswith("win"):
-        base = os.environ.get("APPDATA") or os.path.join(
-            casa, "AppData", "Roaming")
-        return [os.path.join(base, "obsidian", "obsidian.json")]
-    if sys.platform == "darwin":
-        return [os.path.join(casa, "Library", "Application Support",
-                             "obsidian", "obsidian.json")]
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(casa, ".config")
-    return [os.path.join(base, "obsidian", "obsidian.json")]
-
-
-def _vaults_registrados():
-    for caminho in _registro_do_obsidian():
-        if not os.path.exists(caminho):
-            continue
-        try:
-            dados = json.load(io.open(caminho, encoding="utf-8"))
-        except (ValueError, OSError):
-            continue
-        achados = [v.get("path") for v in dados.get("vaults", {}).values()
-                   if v.get("path") and os.path.isdir(v["path"])]
-        if achados:
-            return achados
-    return []
-
-
-def _vaults_na_casa(limite=4):
-    """Procura pastas com .obsidian dentro, que é o que marca um vault.
-
-    Só entra em cena se o registro do aplicativo não existir — vault movido à
-    mão, Obsidian portátil, instalação nova. Anda poucos níveis e pula as
-    pastas onde ninguém guarda vault, para não varrer o disco inteiro.
-    """
-    casa = os.path.expanduser("~")
-    ignorar = {"appdata", "library", "node_modules", ".git", ".cache",
-               "onedrive - temp", "windows", "program files", "$recycle.bin",
-               "venv", ".venv", "__pycache__"}
-    achados = []
-    for pasta, subpastas, _ in os.walk(casa):
-        nivel = pasta[len(casa):].count(os.sep)
-        if nivel >= limite:
-            subpastas[:] = []
-            continue
-        subpastas[:] = [s for s in subpastas
-                        if s.lower() not in ignorar and not s.startswith("$")]
-        if ".obsidian" in subpastas:
-            achados.append(pasta)
-            subpastas[:] = []            # vault não aninha dentro de vault
-    return achados
-
-
-def achar_vault(indicado=None):
-    """Os vaults do Obsidian desta máquina. Nenhum caminho é presumido: ou
-    vem do registro do próprio aplicativo, ou da marca .obsidian na pasta."""
-    if indicado:
-        if not os.path.isdir(indicado):
-            sys.exit("erro: %r não é uma pasta." % indicado)
-        return [indicado]
-    achados = _vaults_registrados() or _vaults_na_casa()
-    if not achados:
-        sys.exit("não achei nenhum vault do Obsidian nesta máquina.\n"
-                 "      Procurei no registro do aplicativo (%s) e por pastas\n"
-                 "      com .obsidian dentro de %s.\n"
-                 "      Se o vault estiver em outro lugar, passe --vault "
-                 "<caminho>."
-                 % (", ".join(_registro_do_obsidian()),
-                    os.path.expanduser("~")))
-    return achados
-
-
+# ----------------------------------------------------------------- arquivos
 def achar_planilha(indicada=None):
     """A planilha de clientes e tabelas. Não tem nome fixo: o que vale é ser
     a única .xlsx ao lado do script (ou na pasta de onde ele foi chamado)."""
@@ -497,105 +420,6 @@ def achar_planilha(indicada=None):
              % (os.path.basename(__file__), os.getcwd()))
 
 
-def frontmatter(texto):
-    """O bloco --- ... --- do topo, como dicionário raso."""
-    m = re.match(r"^---\s*\n(.*?)\n---\s*\n", texto, re.S)
-    if not m:
-        return {}
-    dados = {}
-    for linha in m.group(1).splitlines():
-        if ":" in linha and not linha.startswith(" "):
-            k, v = linha.split(":", 1)
-            dados[k.strip()] = v.strip().strip('"').strip("'")
-    return dados
-
-
-def achar_dossies(raizes):
-    """Todo .md com 'dossie' nas tags. É um arquivo por cliente."""
-    dossies = []
-    for raiz in raizes:
-        for pasta, _, arquivos in os.walk(raiz):
-            if os.path.basename(pasta).startswith("."):
-                continue
-            for nome in arquivos:
-                if not nome.lower().endswith(".md"):
-                    continue
-                caminho = os.path.join(pasta, nome)
-                try:
-                    texto = io.open(caminho, encoding="utf-8").read()
-                except (OSError, UnicodeDecodeError):
-                    continue
-                fm = frontmatter(texto)
-                if "dossie" in fm.get("tags", "") and fm.get("cliente"):
-                    dossies.append((caminho, fm, texto))
-    return dossies
-
-
-def casar_dossie(dossies, cliente):
-    """Casa pelo campo 'cliente:' de dentro do arquivo, não pelo nome dele:
-    o arquivo traz a razão social e a planilha, o nome curto."""
-    alvo = normalizar(cliente)
-    exatos = [d for d in dossies if normalizar(d[1]["cliente"]) == alvo]
-    if len(exatos) == 1:
-        return exatos[0]
-    parciais = [d for d in dossies
-                if alvo in normalizar(d[1]["cliente"])
-                or normalizar(d[1]["cliente"]).startswith(alvo)]
-    if len(parciais) == 1:
-        return parciais[0]
-    if not parciais:
-        return None
-    if os.environ.get("ATE_PASTA_ESCRITA"):         # chat: sem listar arquivos
-        sys.exit("mais de um dossiê casa com %r. Escreva o nome completo." % cliente)
-    sys.exit("mais de um dossiê casa com %r:\n  %s\n"
-             "      Desempate no nome do cliente."
-             % (cliente, "\n  ".join(d[0] for d in parciais)))
-
-
-def secao(texto, numero, *palavras):
-    """Conteúdo de uma seção, até o próximo título.
-
-    Procura primeiro pelo número ("### 2. ..."), porque é como os dossiês
-    estão hoje; se não achar, procura pelo assunto no título, em qualquer
-    nível. Assim um dossiê que numere diferente, ou que não numere, continua
-    sendo lido.
-    """
-    tentativas = [r"^#{1,4}\s*%d[\.\)]" % numero]
-    tentativas += [r"^#{1,4}\s*(?:\d+[\.\)]\s*)?[^\n]*%s" % re.escape(p)
-                   for p in palavras]
-    for inicio in tentativas:
-        m = re.search(inicio + r"[^\n]*\n(.*?)(?=^#{1,4}\s|\Z)",
-                      texto, re.S | re.M | re.I)
-        if m and m.group(1).strip():
-            return m.group(1).strip()
-    return ""
-
-
-def blocos_de_robo(texto):
-    """Os blocos de robô dos dossiês multi-robô.
-
-    Formato de referência: '## 🤖 Robô 1 — <código>: <nome do robô>'. O emoji,
-    a palavra "Robô", o número e o tipo de travessão variam entre dossiês, e o
-    código não tem tamanho fixo — o que identifica o bloco é um título com um
-    código de robô seguido do nome.
-    """
-    blocos = []
-    padrao = (r"^#{2,4}\s*[^\n]*?\b([A-Z]{2,4}\d{2,3})\b\s*[:\-–—]\s*"
-              r"([^\n*]+)")
-    for m in re.finditer(padrao, texto, re.M):
-        inicio = m.end()
-        prox = re.search(r"^##\s", texto[inicio:], re.M)
-        corpo = texto[inicio:inicio + prox.start()] if prox else texto[inicio:]
-        obj = re.search(r"\*\*Objetivo:\*\*\s*(.+?)(?=\n\s*\n|\n\*\*|\Z)",
-                        corpo, re.S)
-        blocos.append({
-            "codigo": m.group(1),
-            "nome": re.sub(r"\*|_", "", m.group(2)).strip(" *·"),
-            "objetivo": " ".join(obj.group(1).split()) if obj else "",
-        })
-    return blocos
-
-
 def limpar(texto):
     """Uma linha só, sem quebra e sem espaço duplicado."""
     return " ".join((texto or "").split())
@@ -604,9 +428,9 @@ def limpar(texto):
 def encurtar_objetivo(texto):
     """Primeiro corte mecânico do slide 3: fora a enumeração de etapas.
 
-    Não é o resumo final — é o texto do dossiê já sem o que a régua manda
+    Não é o resumo final — é o objetivo do Oráculo já sem o que a régua manda
     tirar, para quem for condensar não ter que garimpar. Corta em
-    'Contempla:' porque é onde os dossiês passam a listar etapas separadas
+    'Contempla:' porque é onde os textos passam a listar etapas separadas
     por ponto-e-vírgula, e tira as frases de volumetria e de processo
     anterior, que não descrevem o que o robô faz.
     """
@@ -617,53 +441,6 @@ def encurtar_objetivo(texto):
                       r"hoje 100% manual|24/7|horário|janela de execução")
     frases = [f for f in frases if not fora.search(f)]
     return " ".join(frases).strip(" ;,.") or t
-
-
-def textos_do_dossie(dossie, robo):
-    """(resumo_escopo, escopo_objetivo, origem) — só isso sai do dossiê."""
-    caminho, fm, texto = dossie
-    arquivo = os.path.basename(caminho)
-    seg4 = limpar(secao(texto, 4))
-    blocos = blocos_de_robo(texto)
-
-    if blocos:
-        # Dossiê multi-robô: não existe seção 1 nem seção 2. O título do
-        # bloco faz o papel da seção 1 e o **Objetivo:** faz o da seção 2.
-        escolhido, aviso = None, ""
-        for b in blocos:
-            if mesmo_codigo(b["codigo"], robo["codigo"]):
-                escolhido = b
-                if b["codigo"].upper() != (robo["codigo"] or "").upper():
-                    aviso = ("código casado pelo número e pelas letras: %s na "
-                             "planilha, %s no dossiê"
-                             % (robo["codigo"], b["codigo"]))
-                break
-        if escolhido is None and robo["descricao"]:
-            alvo = normalizar(robo["descricao"])
-            escolhido = next((b for b in blocos
-                              if alvo and alvo in normalizar(b["nome"])), None)
-        if escolhido is None:
-            return None, None, ("%s tem %d blocos de robô e nenhum casou com "
-                                "%r. Blocos: %s"
-                                % (arquivo, len(blocos), robo["codigo"] or
-                                   robo["descricao"],
-                                   ", ".join(b["codigo"] for b in blocos)))
-        origem = "%s -> bloco %s: %s" % (arquivo, escolhido["codigo"],
-                                         escolhido["nome"])
-        if aviso:
-            origem += "  (%s)" % aviso
-        resumo = "%s — %s" % (escolhido["nome"], seg4) if seg4 else escolhido["nome"]
-        return limpar(resumo), escolhido["objetivo"], origem
-
-    seg1, seg2 = limpar(secao(texto, 1)), limpar(secao(texto, 2))
-    if not seg2:
-        return None, None, ("%s não tem '### 2. Objetivo do projeto' nem "
-                            "blocos de robô." % arquivo)
-    # Da seção 1 interessa o nome do projeto, não o id da proposta nem o
-    # status do contrato — o que vier depois de "·" é contrato.
-    nome = re.sub(r"\*", "", seg1.split("·")[0]).strip()
-    resumo = "%s — %s" % (nome, seg4) if seg4 else nome
-    return limpar(resumo), seg2, "%s -> seções 1, 2 e 4" % arquivo
 
 
 # ------------------------------------------------------------------- dados
@@ -772,6 +549,17 @@ def valor_gerado(soma, baldes, cfg):
     # pediu o ATE. Campo que o cliente informou nunca é trocado.
     ref = referencia_valor()
     usados = []
+    # Tempo estimado pela Yank a partir do Oráculo (o que o robô faz), aprovado
+    # pela gestora e gravado no valor-local.json com "estimado": [campos] e
+    # "origem_estimativa". Continua estimativa: o slide marca, e o número do
+    # cliente, quando vier, substitui.
+    estimados = [c for c in (cfg.get("estimado") or [])
+                 if c in ("minutos_por_item", "custo_hora") and bloco[c] is not None]
+    if estimados:
+        bloco["estimativa_base"] = list(estimados)
+        bloco["origem"] = cfg.get("origem_estimativa") or "estimados pela equipe Yank"
+        print("\nVALOR ESTIMADO: %s do valor-local.json é estimativa da Yank (%s)."
+              % (" e ".join(estimados), bloco["origem"]))
     if ref:
         for campo in ("minutos_por_item", "custo_hora"):
             if bloco[campo] is None and ref.get(campo) is not None:
@@ -783,8 +571,10 @@ def valor_gerado(soma, baldes, cfg):
             partes.append("tempo manual de %s min por item" % decimal_br(ref["minutos_por_item"]))
         if "custo_hora" in usados:
             partes.append("custo de R$ %s/h" % decimal_br(ref["custo_hora"], 2))
-        bloco["origem"] = ("da referência base, a confirmar com o cliente (%s)" % " e ".join(partes))
-        bloco["estimativa_base"] = usados
+        origem_ref = "da referência base, a confirmar com o cliente (%s)" % " e ".join(partes)
+        bloco["origem"] = ("%s; %s" % (bloco["origem"], origem_ref)
+                           if bloco.get("origem") else origem_ref)
+        bloco["estimativa_base"] = list(bloco.get("estimativa_base") or []) + usados
         print("\nVALOR ESTIMADO: o cliente não informou %s. Usei a referência base: %s.\n"
               "  Base: %s. Avise quem pediu o ATE que é estimativa."
               % (" nem ".join("o tempo manual" if c == "minutos_por_item" else "o custo/hora" for c in usados),
@@ -992,102 +782,6 @@ def bloco_volume(por_mes, baldes, cfg):
     ])
 
 
-# ------------------------------------------------------------------- vault
-def notas_de_robo(raizes):
-    """Todo .md do vault com 'tipo: robo' no frontmatter."""
-    notas = []
-    for raiz in raizes:
-        for pasta, _, arquivos in os.walk(raiz):
-            if os.path.basename(pasta).startswith("."):
-                continue
-            for nome in arquivos:
-                if not nome.lower().endswith(".md"):
-                    continue
-                try:
-                    texto = io.open(os.path.join(pasta, nome),
-                                    encoding="utf-8").read()
-                except (OSError, UnicodeDecodeError):
-                    continue
-                fm = frontmatter(texto)
-                if fm.get("tipo") == "robo" and fm.get("segmento_projeto"):
-                    fm["_texto"] = texto
-                    notas.append(fm)
-    return notas
-
-
-def tabelas_da_nota(texto):
-    """A lista 'tabelas:' do frontmatter (o frontmatter() é raso e pula
-    listas, então esta lê os itens '  - x' logo abaixo da chave)."""
-    m = re.match(r"^---\s*\n(.*?)\n---\s*\n", texto, re.S)
-    if not m:
-        return []
-    bloco = re.search(r"^tabelas:\s*\n((?:[ \t]+-[^\n]*\n?)+)", m.group(1), re.M)
-    if not bloco:
-        return []
-    return [i.strip().strip('"').strip("'") for i in
-            re.findall(r"^[ \t]+-\s*(.+)$", bloco.group(1), re.M)]
-
-
-def codigo_pelas_tabelas(notas, cliente, tabelas):
-    """Códigos de robô cujas notas listam a tabela da planilha — igual ou
-    com o mesmo prefixo (a planilha traz 'yank_000123', a nota traz
-    'yank_000123_filtros'). Só notas do mesmo cliente."""
-    meu = chave_cliente(cliente)
-    # nome de tabela não passa pelo normalizar(): ele troca "_" por espaço
-    alvos = [t.strip().lower() for t in tabelas if t]
-    achados = []
-    for n in notas:
-        if not n.get("codigo") or chave_cliente(n.get("cliente", "")) != meu:
-            continue
-        for t in tabelas_da_nota(n["_texto"]):
-            t = t.strip().lower()
-            if any(t == a or t.startswith(a + "_") for a in alvos):
-                if n["codigo"] not in achados:
-                    achados.append(n["codigo"])
-                break
-    return achados
-
-
-def chave_cliente(nome):
-    """Primeira palavra do nome: "Fulano (cliente final X)" e "Fulano" são o
-    mesmo cliente para efeito de 'não mostrar o que ele já tem'."""
-    p = normalizar(nome).split()
-    return p[0] if p else ""
-
-
-def automacoes_do_segmento(notas, cliente, codigo, limite=6):
-    """Automações da mesma área (o que vem antes do " - " no
-    segmento_projeto) em OUTROS clientes, que este cliente ainda não tem.
-
-    Sai só o assunto e em quantos clientes roda — nunca o nome do cliente:
-    o slide vai para fora e a carteira dos outros não é assunto dele."""
-    proprio = [n for n in notas if codigo and n.get("codigo")
-               and mesmo_codigo(n["codigo"], codigo)]
-    if not proprio:
-        return None, "nenhuma nota de robô com código %r no vault" % codigo
-    area = proprio[0]["segmento_projeto"].split(" - ")[0].strip()
-    meu = chave_cliente(cliente)
-    ja_tem = {normalizar(n["segmento_projeto"]) for n in notas
-              if chave_cliente(n.get("cliente", "")) == meu}
-    por_assunto = OrderedDict()
-    for n in notas:
-        seg = n["segmento_projeto"]
-        if seg.split(" - ")[0].strip() != area or " - " not in seg:
-            continue
-        outro = chave_cliente(n.get("cliente", ""))
-        if not outro or outro == meu or "confirmar" in normalizar(n.get("cliente", "")):
-            continue
-        if normalizar(seg) in ja_tem:
-            continue
-        assunto = seg.split(" - ", 1)[1].strip()
-        por_assunto.setdefault(assunto, set()).add(outro)
-    ranking = sorted(por_assunto.items(), key=lambda x: (-len(x[1]), x[0]))
-    itens = ["**%s** — em operação em %d cliente%s do segmento"
-             % (a[:1].upper() + a[1:], len(c), "s" if len(c) > 1 else "")
-             for a, c in ranking[:limite]]
-    return itens, "área %r, %d assunto(s) em outros clientes" % (area, len(ranking))
-
-
 # ---------------------------------------------------------------- programa
 def opcao(nome, padrao=None):
     if nome in sys.argv:
@@ -1102,11 +796,10 @@ def main():
     sem_banco = "--sem-banco" in sys.argv
     robo_pedido = opcao("--robo")
     competencia = opcao("--competencia")
-    vault = opcao("--vault")
     planilha = opcao("--planilha")
     saida = opcao("--saida", os.path.join(RAIZ, "params.json"))
 
-    com_valor = ("--robo", "--competencia", "--vault", "--planilha", "--saida")
+    com_valor = ("--robo", "--competencia", "--vault", "--planilha", "--saida")  # --vault: aceito e ignorado (legado)
     livres, pulando = [], False
     for a in sys.argv[1:]:
         if pulando:
@@ -1147,37 +840,43 @@ def main():
 
     print()
     print("=" * 68)
-    print("DOSSIÊ")
+    print("ORÁCULO")
     print("=" * 68)
-    dossies = achar_dossies(achar_vault(vault))
-    print("dossiês encontrados no vault: %d" % len(dossies))
-    notas = notas_de_robo(achar_vault(vault))
-    if not robo["codigo"]:
-        # OBS sem código: o vault diz de quem é a tabela. Só vale se UM
-        # código casar — dois seriam dois robôs, e aí quem escolhe é gente.
-        codigos_vault = codigo_pelas_tabelas(notas, cliente, robo["tabelas"])
-        if len(codigos_vault) == 1:
-            robo["codigo"] = codigos_vault[0]
-            print("código:  %s (a OBS não tem código; achado pelas tabelas "
-                  "da nota do robô no vault)" % robo["codigo"])
-        elif codigos_vault:
-            print("ATENÇÃO: as tabelas casam com mais de uma nota de robô: %s.\n"
-                  "         Repita com --robo <código> para escolher."
-                  % ", ".join(codigos_vault))
-    dossie = casar_dossie(dossies, cliente)
-    resumo = objetivo = None
-    if dossie is None:
-        origem = ("nenhum dossiê com cliente %r. Passe os dois textos à mão."
-                  % cliente)
+    # O Oráculo substituiu o vault do Obsidian (o --vault é ignorado): escopo, código pela tabela,
+    # contexto da mão de obra e oportunidades no segmento. Só colunas sem
+    # cifra (ver oraculo.py): contrato nunca entra no ATE.
+    import oraculo
+    try:
+        todos_oraculo = oraculo.carregar()
+    except Exception as e:
+        sys.exit("não consegui ler o Oráculo (%s). Pare aqui e avise." % e)
+    achados = oraculo.projetos_do_robo(todos_oraculo, cliente, robo["codigo"],
+                                       robo["tabelas"])
+    if not achados and robo["codigo"]:
+        # código da planilha que não está no nome do projeto: tenta a tabela
+        achados = oraculo.projetos_do_robo(todos_oraculo, cliente, None,
+                                           robo["tabelas"])
+    proj = None
+    if len(achados) == 1:
+        proj = achados[0]
+    elif achados:
+        print("ATENÇÃO: as tabelas casam com mais de um projeto do Oráculo:\n  %s\n"
+              "         Repita com --robo <código> para escolher."
+              % "\n  ".join(p["nome"] for p in achados))
+    if proj and not robo["codigo"] and proj["codigo"]:
+        # OBS sem código: o Oráculo diz de quem é a tabela
+        robo["codigo"] = proj["codigo"]
+        print("código:  %s (a OBS não tem código; achado pela tabela no Oráculo)"
+              % robo["codigo"])
+    objetivo = limpar(proj["objetivo"]) if proj and proj["objetivo"] else None
+    if proj:
+        origem = "Oráculo, projeto %r (id %d), campo objetivo" % (proj["nome"], proj["id"])
+        print("projeto: %s" % proj["nome"])
+        for k in ("SISTEMA", "FEATURE", "SEG_PROJETO"):
+            print("%-8s %s" % (k.lower()[:7] + ":", " | ".join(proj[k]) or "—"))
     else:
-        resumo, objetivo, origem = textos_do_dossie(dossie, robo)
-    if not objetivo and robo["codigo"]:
-        # Sem dossiê do cliente, o objetivo sai da nota do próprio robô.
-        nota = next((n for n in notas if n.get("codigo")
-                     and mesmo_codigo(n["codigo"], robo["codigo"])), None)
-        if nota:
-            objetivo = limpar(secao(nota["_texto"], 3, "Objetivo"))
-            origem += "\n         escopo pela nota do robô %s" % nota["codigo"]
+        origem = ("nenhum projeto do cliente %r no Oráculo para as tabelas %s. "
+                  "Pare e peça o escopo." % (cliente, ", ".join(robo["tabelas"])))
     print("origem:  %s" % origem)
     if objetivo:
         curto = encurtar_objetivo(objetivo)
@@ -1213,9 +912,12 @@ def main():
 
     print()
     print("=" * 68)
-    print("SEGMENTO (vault)")
+    print("SEGMENTO (Oráculo)")
     print("=" * 68)
-    segmento, origem_seg = automacoes_do_segmento(notas, cliente, robo["codigo"])
+    if proj:
+        segmento, origem_seg = oraculo.oportunidades(todos_oraculo, proj)
+    else:
+        segmento, origem_seg = None, "robô não achado no Oráculo"
     print("origem:  %s" % origem_seg)
     for item in segmento or []:
         print("  - %s" % item.replace("**", ""))
@@ -1224,11 +926,14 @@ def main():
     if not sem_banco:
         print()
         print("=" * 68)
-        print("EVIDÊNCIAS DO TRIMESTRE (GLPI, git, vault, banco)")
+        print("EVIDÊNCIAS DO TRIMESTRE (GLPI, git, Oráculo, banco)")
         print("=" * 68)
         import evidencias
-        nota_robo = next((n for n in notas if n.get("codigo") and robo["codigo"]
-                          and mesmo_codigo(n["codigo"], robo["codigo"])), None)
+        # o repositório do robô agora vem do Oráculo; pendências e último
+        # commit eram do vault e deixam de existir (sem clone, os commits
+        # saem "não deu para ler" em vez de inventados)
+        nota_robo = ({"repositorio": proj["repositorios"][0]}
+                     if proj and proj["repositorios"] else None)
         externo = sum(n for st, n in soma.items()
                       if grupo_do_status(st, baldes.get(st)) == "externo")
         excecoes_top = sorted(((st, n) for st, n in soma.items()
@@ -1238,7 +943,7 @@ def main():
                              if grupo_do_status(st, baldes.get(st)) == "falha"),
                             key=lambda x: -x[1])[:2]
         ev = evidencias.coletar(robo_chamados, codigos, ini, fim, nota_robo,
-                                achar_vault(vault), robo["tabelas"],
+                                [], robo["tabelas"],
                                 sum(soma.values()), externo, excecoes_top, falhas_top)
         textos = evidencias.redigir(ev)
         evidencias.relatorio(ev, textos)
@@ -1247,7 +952,7 @@ def main():
     params["cliente"] = cliente
     params["competencia"] = competencia
     params["escopo"] = ((REVISAR + "condensar para ~200 caracteres. ") + curto
-                        if curto else REVISAR + "objetivo do robô, do dossiê")
+                        if curto else REVISAR + "objetivo do robô: não achei no Oráculo")
     params["grafico_execucoes"] = bloco_exec or OrderedDict([
         ("titulo", "Execuções - %s" % ", ".join(meses)),
         ("meses", meses),
@@ -1264,6 +969,24 @@ def main():
 
     cfg_valor = config_valor(robo["codigo"])
     params["valor_gerado"] = valor_gerado(soma, baldes, cfg_valor)
+    if proj and cfg_valor.get("minutos_por_item") is None:
+        # Sem tempo do cliente: quem gera o ATE PROPÕE o tempo manual por
+        # item a partir do que o Oráculo diz do robô, mostra a conta e grava
+        # no valor-local.json (com "estimado") só depois que a gestora aprovar.
+        ctx = oraculo.contexto_mao_de_obra(proj)
+        print()
+        print("=" * 68)
+        print("MÃO DE OBRA — proponha o tempo manual por item (Oráculo)")
+        print("=" * 68)
+        print("objetivo: %s" % ctx["objetivo"])
+        print("sistemas: %s" % (" | ".join(ctx["sistemas"]) or "—"))
+        print("features: %s" % (" | ".join(ctx["features"]) or "—"))
+        print("item entregue = status de sucesso; %s itens no trimestre."
+              % milhar(params["valor_gerado"]["itens_entregues"] or 0))
+        print('grave depois do ok: "%s": {"minutos_por_item": N, '
+              '"estimado": ["minutos_por_item"], "origem_estimativa": '
+              '"estimados pela equipe Yank a partir do escopo do robô"}'
+              % (robo["codigo"] or "<código>"))
     if not cfg_valor:
         print("\nsem bloco de %r no valor-local.json: entregas com o texto "
               "do status e horas/economia 'a confirmar'." % robo["codigo"])

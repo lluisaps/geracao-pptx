@@ -26,7 +26,7 @@ modelo oficial tem onze tipos, e os opcionais (*) só entram com dado:
 
 **Agente**: o [CLAUDE.md](CLAUDE.md) transforma o Claude Code no gerador de ATE
 deste repositório, e a pasta [conhecimento/](conhecimento/README.md) é a base
-que ele consulta — um .md por fonte (slides, valor, banco, GLPI, vault,
+que ele consulta — um .md por fonte (slides, valor, banco, GLPI, Oráculo,
 planilha, status, textos, limites, integração com o portal).
 
 Os slides opcionais vêm do MODELO OFICIAL pelo `construir_template.py`
@@ -75,23 +75,45 @@ textos mudam de largura.
 python montar.py "<cliente>" 2026-04 2026-06
 ```
 
-Ele resolve sozinho a tabela do robô (na planilha), o escopo (no dossiê do
-Obsidian ou, sem dossiê, na nota do robô), as execuções, a assertividade e as
-entregas (no banco), os chamados e a disponibilidade (no GLPI, sempre com
-`--tudo`) e as automações do mesmo segmento (nas notas de robô do vault), e
+Ele resolve sozinho a tabela do robô (na planilha), o escopo (no campo
+`objetivo` do projeto do robô no **Oráculo**), as execuções, a assertividade e
+as entregas (no banco), os chamados e a disponibilidade (no GLPI, sempre com
+`--tudo`) e as automações do mesmo segmento (nos itens FEATURE do Oráculo), e
 escreve o `params.json`. O que depende de julgamento fica marcado com
 `REVISAR:` dentro do arquivo — condensar o escopo, dar frase de negócio às
 entregas e escrever os slides 4 e 5.
 
+O **Oráculo** é o catálogo de robôs da Yank e mora no mesmo banco MySQL que o
+gerador já lê (`oraculo_projeto`, `oraculo_projeto_item`,
+`oraculo_projeto_repositorio`, `oraculo_cliente`). Quem lê é o `oraculo.py`,
+**somente leitura**. Dele saem:
+
+- o **escopo** do slide 2: o campo `objetivo`, condensado a ~200 caracteres
+  (no máximo duas linhas: ação + o que processa + sistema; sem etapas,
+  volumes ou horário). Pode resumir, nunca acrescentar fato, e o nome do
+  cliente sai do texto — inclusive "cliente final: X". O agente mostra
+  original e resumido lado a lado, citando "Oráculo, projeto `<nome>` (id N),
+  campo objetivo". Robô sem projeto no Oráculo: o agente para e pede o texto;
+- o **código do robô**, quando a OBS da planilha não traz: o projeto do mesmo
+  cliente cuja `tabela_banco` é a mesma tabela ou o mesmo prefixo
+  (`yank_000123` casa com `yank_000123_filtros`);
+- o **repositório** do robô, de onde saem os commits dos slides 6 a 8;
+- as **oportunidades no segmento** (veja abaixo).
+
+Dado de contrato **nunca** é lido: as colunas terminadas em `_enc` (valor de
+setup, mensalidade, status/vigência/vencimento, obs, cancelado) ficam fora de
+todo `SELECT`. O ATE não mostra valor de contrato, mensalidade nem ROI; a
+máquina não tem a `ORACULO_ENC_KEY`; e ler por fora do app pularia a auditoria
+`LEITURA_SENSIVEL` do Oráculo.
+
 Cliente com mais de um robô faz o script listar as opções e parar: um ATE é de
 um robô só. Use `--robo <código>` ou, quando o mesmo código aparecer em mais de
 uma linha, `--robo <número da linha>`. Dois fluxos do mesmo robô em linhas
-separadas entram juntos com `--robo <linha>,<linha>`. `--sem-banco` monta só a parte de
-planilha e dossiê, para conferir os textos antes de gastar consulta.
+separadas entram juntos com `--robo <linha>,<linha>`. `--sem-banco` pula execuções e GLPI e
+monta só planilha e Oráculo, para conferir os textos antes de gastar consulta.
 
 **Nada de caminho fixo.** O projeto é onde o `montar.py` está; a planilha é a
-`.xlsx` que estiver junto dele; o vault sai do registro do próprio Obsidian, ou
-da pasta que tiver um `.obsidian` dentro. As colunas da planilha são achadas
+`.xlsx` que estiver junto dele. As colunas da planilha são achadas
 pelo cabeçalho, não pela posição, e a carteira pode ter qualquer tamanho — cada
 gerente tem a sua.
 
@@ -103,8 +125,9 @@ valores. O [PROMPT.md](PROMPT.md) tem o texto pronto para pedir um ATE a uma IA.
 `Tabelas Artemis.xlsx`, `params.json`, `status-local.json` e
 `valor-local.json` são **locais** e estão no `.gitignore`, junto com o `.env`.
 Eles carregam nome de cliente, código de robô, tabela do banco, volume de
-execução, tempo manual e custo/hora — nada disso entra em commit. O Obsidian,
-de onde saem o escopo e o segmento, também não é copiado para cá.
+execução, tempo manual e custo/hora — nada disso entra em commit. O Oráculo,
+de onde saem o escopo e o segmento, é lido do banco na hora e também não é
+copiado para cá.
 
 O que fica versionado é só o mecanismo: os scripts, o template e a
 documentação. O `params.exemplo.json` é fictício de
@@ -119,7 +142,7 @@ versionado.
 | `competencia` | 1 | data em azul, abaixo do título da capa |
 | `escopo` | 2 | faixa do escopo; `**termo**` sai em azul e negrito |
 | `valor_gerado.itens_entregues` | 2 | base das horas poupadas (status de sucesso) |
-| `valor_gerado.minutos_por_item` | 2 | tempo manual médio por item, do cliente; `null` = "a confirmar" |
+| `valor_gerado.minutos_por_item` | 2 | tempo manual médio por item, do cliente ou estimado a partir do Oráculo (com aprovação, marcado como estimativa); `null` = "a confirmar" |
 | `valor_gerado.custo_hora` | 2 | R$ por hora da equipe, do cliente; `null` = "a confirmar" |
 | `valor_gerado.entregas` | 2 | lista "O que foi entregue no trimestre" |
 | `disponibilidade.percentual` | 2 e 3 | cartão de disponibilidade; `null` = "a confirmar" |
@@ -153,8 +176,26 @@ economia       = horas × custo/hora
 "Itens entregues" são os status classificados como **sucesso** pelo
 `status.py` — exceção de negócio não entra, porque não foi trabalho poupado.
 O tempo manual e o custo/hora são **do cliente** e ficam no
-`valor-local.json`, por robô. Sem eles os cartões saem "a confirmar": o
-gerador não tem tempo padrão e não deve ter.
+`valor-local.json`, por robô. O gerador não tem tempo padrão e não deve ter.
+
+Quando o cliente não deu o tempo manual por item, o agente **propõe** os
+minutos a partir do que o Oráculo diz que o robô faz (objetivo, sistemas,
+features), mostra a conta (itens entregues × min ÷ 60 = horas; ÷ 8 = dias
+úteis; × custo/hora = economia) e, só depois que a gestora aprova, grava:
+
+```json
+{
+  "ABC01": {
+    "minutos_por_item": 4,
+    "estimado": ["minutos_por_item"],
+    "origem_estimativa": "estimados pela equipe Yank a partir do escopo do robô"
+  }
+}
+```
+
+O slide marca o número como estimativa. Custo/hora sem dado do cliente usa a
+**referência base** (`_referencia` no `valor-local.json`), também como
+estimativa. Número dado pelo cliente sempre substitui a estimativa.
 
 ```json
 {
@@ -196,11 +237,12 @@ solução. Quem tiver número melhor (healthcheck) põe em
 
 ## Oportunidades no segmento
 
-O `montar.py` lê as notas de robô do vault (`tipo: robo`), pega as da mesma
-área — o que vem antes do ` - ` no `segmento_projeto` — em **outros**
-clientes, tira os assuntos que este cliente já tem e conta em quantos clientes
-cada um roda. Sai só o assunto e a contagem: **nome de outro cliente nunca vai
-para o slide**.
+O `montar.py` lê do Oráculo os itens **FEATURE** dos projetos de **outros**
+clientes que têm em comum com este robô algum valor de `SEG_PROJETO`, tira as
+features que este cliente já tem e conta em quantos clientes cada uma roda.
+Sai só o assunto e a contagem: **nome de outro cliente nunca vai para o
+slide**. A coluna `industria` não é usada, porque às vezes traz nome de
+cliente.
 
 ## De onde vem a tabela do robô
 
@@ -242,7 +284,7 @@ tabelas em uso não têm vínculo em `sis_robo_execucao`** e eram invisíveis po
 ali, o que tornava alguns robôs impossíveis de gerar. Cliente que não estiver na
 planilha faz o script parar e pedir a linha, em vez de adivinhar.
 
-Os nomes divergem entre planilha e dossiê o tempo todo (`&` contra `e`, acento
+Os nomes divergem entre planilha e Oráculo o tempo todo (`&` contra `e`, acento
 que some, letras trocadas no código do robô). O casamento ignora acento, caixa e
 pontuação, e compara o código pelo número mais o conjunto de letras — onde os
 dois divergirem, vale a planilha.
@@ -314,7 +356,8 @@ fazem a direita começar em 3. Não escreva o número no texto.
 versionado:
   CLAUDE.md            instruções do agente gerador de ATE
   conhecimento/        base de conhecimento do agente, um .md por fonte
-  montar.py            monta o params.json (planilha, Obsidian, banco, GLPI)
+  montar.py            monta o params.json (planilha, Oráculo, banco, GLPI)
+  oraculo.py           lê o Oráculo no banco (somente leitura, sem colunas _enc)
   gerar.py             o gerador
   construir_template.py copia os slides opcionais do MODELO OFICIAL
   template.pptx        o modelo institucional (não editar)

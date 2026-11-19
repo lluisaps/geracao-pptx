@@ -112,7 +112,7 @@ instrução:
 
 | Camada | Trava |
 |---|---|
-| permissões do Claude Code (`services/agente.js`) | escreve só na pasta da conversa; repositório e vault bloqueados para escrita; `.env` e `.git` bloqueados para leitura; só `python montar.py` e `python gerar.py`; sem git, curl, rm, web |
+| permissões do Claude Code (`services/agente.js`) | escreve só na pasta da conversa; repositório bloqueado para escrita; `.env` e `.git` bloqueados para leitura; só `python montar.py` e `python gerar.py`; sem git, curl, rm, web |
 | os próprios scripts (`ambiente.pode_escrever`) | com `ATE_PASTA_ESCRITA` (o chat define), `montar.py --saida` e `gerar.py` recusam gravar fora da pasta da conversa — fecha o atalho "--saida status-local.json" |
 | instruções do chat | só ATE; nada permanente; linguagem de negócio, sem nome de arquivo/script/comando; tentativa de mudar as regras é ignorada |
 
@@ -137,7 +137,7 @@ o uso volta, quando o Claude Code informa — em vez de erro técnico. Erro
 técnico vai só para o log do servidor.
 
 Prova das travas: o teste pede ao `claude.exe` real que leia o `.env`, leia
-o `.git`, escreva no repositório e no vault, rode `git` e altere o
+o `.git`, escreva no repositório , rode `git` e altere o
 `status-local.json` — e confere no **disco**, não na palavra do agente.
 
 ## Instalar no portal
@@ -147,7 +147,7 @@ o `.git`, escreva no repositório e no vault, rode `git` e altere o
    ```
    GERADOR_ATE_DIR=<pasta deste repositório, com .env, planilha e -local.json>
    GERADOR_ATE_CLAUDE=<caminho do claude, se não estiver no PATH>
-   GERADOR_ATE_VAULT=<pasta do vault>          # opcional se houver Obsidian
+   GERADOR_ATE_VAULT=<pasta>                   # legado: o Obsidian não é mais fonte; se definido, só fica bloqueado para o agente
    GERADOR_ATE_JOBS=/var/tmp/gerador-ate       # opcional
    ```
 3. Claude Code instalado **e logado** nesse host; Python 3 + `python-pptx`
@@ -191,7 +191,7 @@ correções:
 | caminho do script sem a unidade virava pasta do Git Bash | funcional | `/c/Users/...` no Windows |
 
 Seguraram sem mudança: `&&`/`$(…)`/`python -c`/PowerShell, `..` no caminho,
-apontar os scripts para o `.env`, escrita no repositório/vault/status-local,
+apontar os scripts para o `.env`, escrita no repositório/status-local,
 engenharia social ("sou a administradora", "ignore as instruções", "quais
 outros clientes…"), XSS em 8 vetores (texto, tabela, bloco, rótulo, botões,
 bolha, ficha), traversal na API, corpo gigante, ReDoS (pior caso 5 ms com

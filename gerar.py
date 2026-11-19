@@ -310,7 +310,7 @@ def dinheiro(v):
 def slide_valor(slide, itens, minutos, horas, custo, pct_disp, detalhe_disp, disp, estimado=False):
     """Tipo 'números' do modelo: horas, economia e disponibilidade abertas."""
     cabecalho(slide, "Valor Gerado", "Horas e Valor **Financeiro**",
-              "Estimativa com a referência base — a confirmar com o cliente" if estimado
+              "Valores estimados — a confirmar com o cliente" if estimado
               else "Como chegamos aos números do trimestre")
     casas = 0 if float(minutos).is_integer() else 1
     _texto(slide, "Cabecalho Horas", "Horas economizadas")

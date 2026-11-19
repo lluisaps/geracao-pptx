@@ -259,7 +259,7 @@ ${carregamento.VINHETA}
         <div class="selo">Assistente de apresentações</div>
         <h1>Monte o ATE do trimestre<br><span>conversando</span></h1>
         <p>Converse com o agente: diga o cliente e o trimestre, responda o que ele perguntar e peça ajustes.<br>
-        Ele consulta planilha, banco e GLPI (só leitura) e o vault, e gera no modelo oficial.</p>
+        Ele consulta planilha, banco, GLPI e o Oráculo (só leitura), e gera no modelo oficial.</p>
         <div class="sugestoes">
           <button type="button" data-texto="ATE da , abril a junho de 2026. Tempo manual  min por item, custo/hora R$ ">Começar um ATE</button>
           <button type="button" data-enviar="1" data-texto="Quais slides o ATE tem?">⚡ Quais slides o ATE tem?</button>

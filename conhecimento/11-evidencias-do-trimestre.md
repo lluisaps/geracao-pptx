@@ -11,8 +11,7 @@ tal — nunca inventado.
 | Fonte | O que traz | Como |
 |---|---|---|
 | GLPI | chamados **do nó do robô** abertos no trimestre, com descrição e solução | GET `/Ticket/<id>` e `/Ticket/<id>/ITILSolution`, na mesma sessão do montar |
-| git | commits do repositório do robô no trimestre | `git log` no clone local (pasta irmã com o nome do repo); sem clone, o `ultimo_commit` da nota do vault |
-| vault | pendências do robô (`Pendências.md`) | pendência de TI (README, encoding, repositório, deploy…) fica fora |
+| git | commits do repositório do robô no trimestre | `git log` no clone local (pasta irmã com o nome do repo); repositório pelo Oráculo (`oraculo_projeto_repositorio`); sem clone, os commits ficam "não deu para ler" |
 | banco | causas de exceção e de falha mais frequentes; última execução quando o trimestre zerou | os números do próprio montar; `SELECT MAX(time_exec)` |
 
 Grupos de chamado pela categoria: **Sustentação/Correção/Análise** =
@@ -42,7 +41,7 @@ rotina.
    em DD/MM/AAAA)";
 3. exceção de negócio ≥ 5% → "Reduzir «status»: N casos (X%), a avaliar com
    a equipe do cliente";
-4. pendência de negócio no vault;
+4. (pendências do vault: não existem mais, o Oráculo não tem);
 5. nada disso → "Manter a operação estável e acompanhar o volume do próximo
    trimestre".
 
@@ -55,14 +54,14 @@ rotina.
 - **Não pergunta** os textos dos slides 6 a 8. Se a gestora quiser
   acrescentar algo que não está em registro (uma reunião, uma entrega fora do
   GLPI), ela fala e o item entra — dito por ela.
-- Oportunidade do segmento: o assunto e a contagem do vault; **não acrescente
-  descrição** do que a automação faz se a nota não disser.
+- Oportunidade do segmento: o assunto e a contagem do Oráculo; **não acrescente
+  descrição** do que a automação faz se o Oráculo não disser.
 
 ## Limites conhecidos
 
 - O título do chamado no GLPI costuma repetir a categoria; a **solução** é
   onde está o que foi feito — e às vezes é curta ("Horas lançadas").
-- Sem clone local e com o `ultimo_commit` do vault **dentro** do trimestre,
+- Sem clone local do repositório (o Oráculo diz qual é),
   não dá para listar os commits: o texto fica com `REVISAR`.
 - O gráfico de chamados do slide 4 é do **cliente** (volume, `--tudo`); as
   evidências são do **nó do robô**. Os dois números podem diferir.

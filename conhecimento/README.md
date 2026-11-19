@@ -9,7 +9,7 @@ Cada arquivo responde a uma pergunta. O agente abre **só o do assunto** —
 | [02-valor-gerado.md](02-valor-gerado.md) | horas poupadas, dias úteis, economia, disponibilidade | slides 2 e 3, ou pergunta sobre "valor" |
 | [03-banco-de-execucoes.md](03-banco-de-execucoes.md) | onde ficam as execuções e como consultar | número de execução estranho, robô novo, quebra |
 | [04-glpi.md](04-glpi.md) | chamados, SLA, entidades, categorias | SLA, disponibilidade, chamado que não apareceu |
-| [05-vault-obsidian.md](05-vault-obsidian.md) | notas de robô, dossiês, segmento | escopo, oportunidades no segmento, código do robô |
+| [05-oraculo.md](05-oraculo.md) | catálogo de robôs (Oráculo): objetivo, sistemas, features, segmento | escopo, oportunidades no segmento, código do robô, mão de obra |
 | [06-planilha-de-robos.md](06-planilha-de-robos.md) | cliente → robô → tabela, OBS | cliente não achado, vários robôs, tabela somada |
 | [07-status-e-assertividade.md](07-status-e-assertividade.md) | baldes de status e a régua | status sem classificação, assertividade baixa |
 | [08-textos-e-tom.md](08-textos-e-tom.md) | como escrever para diretoria | qualquer texto que vai para o slide |
@@ -24,7 +24,7 @@ Planilha (.xlsx local) ─┐
                         ├─> montar.py ─> params.json ─> gerar.py ─> ATE.pptx
 Banco MySQL (leitura) ──┤        ▲              ▲
 GLPI API (leitura) ─────┤        │              └── revisão do agente (REVISAR)
-Obsidian vault ─────────┘   status-local.json, valor-local.json (locais)
+Oráculo (oraculo_*) ────┘   status-local.json, valor-local.json (locais)
 ```
 
 Ordem de confiança quando duas fontes discordam:
@@ -32,7 +32,7 @@ Ordem de confiança quando duas fontes discordam:
 1. o **cabeçalho do pedido** (cliente, trimestre, competência, tempo, custo);
 2. a **planilha** (tabela e robô);
 3. o **banco** e o **GLPI** (números);
-4. o **vault** (textos: escopo e segmento).
+4. o **Oráculo** (textos: escopo, segmento, contexto da mão de obra).
 
 ## Regra desta pasta
 

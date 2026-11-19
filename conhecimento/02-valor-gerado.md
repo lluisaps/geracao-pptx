@@ -30,6 +30,34 @@ economia          = horas poupadas × custo/hora da equipe
   220 h/mês) e estimei N h ≈ D dias úteis e R$ X. Quando o cliente informar,
   eu troco."*
 
+### Mão de obra estimada pelo Oráculo (tempo manual por robô)
+
+A referência base é um tempo só para todos os robôs. Quando o cliente não
+informou o tempo manual, **quem gera o ATE estima o tempo do robô** a partir
+do que o Oráculo diz que ele faz (bloco **MÃO DE OBRA** do `montar.py`:
+`objetivo`, `SISTEMA`, `FEATURE`, itens entregues — ver 05):
+
+1. descreva o trabalho manual que **um item entregue** substitui (ex.: abrir o
+   sistema, localizar o registro, baixar, conferir, lançar no destino);
+2. proponha os minutos por item com essa decomposição e a conta completa:
+   `itens × min ÷ 60 = h` · `h ÷ 8 = dias úteis` · `h × custo/hora = R$`;
+3. mostre ao lado a conta com a referência base (1,5 min), para comparação;
+4. **só depois do ok da gestora** grave no `valor-local.json`:
+
+```json
+"ABC01": {
+  "minutos_por_item": 3,
+  "estimado": ["minutos_por_item"],
+  "origem_estimativa": "estimados pela equipe Yank a partir do escopo do robô"
+}
+```
+
+Com `estimado`, o slide continua marcando **estimativa** e a nota de rodapé
+diz a origem. O custo/hora sem dado do cliente segue na referência base.
+Número informado pelo cliente sempre substitui a estimativa (tire o campo de
+`estimado`). Nunca use valor de contrato do Oráculo (mensalidade, setup) nessa
+conta — ver 05 e 09.
+
 ### A referência base (como foi calculada)
 
 ```

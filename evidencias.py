@@ -14,8 +14,8 @@ inventado:
            acompanhamento de rotina.
     git    commits do repositório do robô no trimestre — pelo clone local
            (pasta irmã deste projeto com o nome do repositório) ou, sem
-           clone, pelo "ultimo_commit" da nota do vault.
-    vault  pendências (Pendências.md) e features da nota do robô.
+           clone, os commits ficam "não deu para ler" (repositório pelo Oráculo).
+    Oráculo  repositório do robô (oraculo_projeto_repositorio), via montar.py.
     banco  última execução do robô (para trimestre zerado) e as causas de
            exceção mais frequentes (vêm do montar.py).
 
@@ -79,7 +79,11 @@ def chamados_do_robo(sess, chamados, codigos, ini, fim):
     hdr = {"App-Token": g.APP, "Session-Token": sess}
     saida = []
     for t in chamados:
-        if g._no_do_chamado(t).upper() not in alvo:
+        # o nó costuma ser "<CÓDIGO> - <descrição>": compara só o código do
+        # começo, com a mesma regra da disponibilidade (glpi_sla.CODIGO_ROBO)
+        no = g._no_do_chamado(t).upper()
+        m = g.CODIGO_ROBO.match(no)
+        if (m.group(0) if m else no) not in alvo:
             continue
         ab = g._dt(t.get(str(g.F_ABERTURA)))
         if not ab or not (d0 <= ab.date() < d1):
@@ -312,5 +316,5 @@ def coletar(chamados_robo, codigos, ini, fim, nota, raizes, tabelas,
 
 if __name__ == "__main__":
     print(__doc__.split("\n\n")[0].strip())
-    print("Use pelo montar.py (que já tem banco, GLPI e vault abertos).")
+    print("Use pelo montar.py (que já tem banco, GLPI e Oráculo abertos).")
     sys.exit(0)

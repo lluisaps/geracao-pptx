@@ -52,7 +52,7 @@ procure.
 
 ### 2 · Resumo Executivo — Valor Gerado
 - **Escopo**: até ~200 caracteres, no máximo 2 linhas. Ação + o que processa +
-  sistema. `**termo**` sai em azul. Fonte: Obsidian (ver 05).
+  sistema. `**termo**` sai em azul. Fonte: Oráculo, campo objetivo (ver 05).
 - **Quatro cartões**: itens processados · horas poupadas (com ≈ dias úteis) ·
   economia estimada (horas × R$/h) · disponibilidade estimada.
 - **O que foi entregue no trimestre**: um item por status de sucesso, com a
@@ -112,7 +112,7 @@ correção ([11](11-evidencias-do-trimestre.md)). Sem registro, o texto diz isso
 ### 8 · Próximas Evoluções e Oportunidades
 - esquerda: **Próximas evoluções** — propostas a partir das falhas do robô e
   das exceções mais frequentes ([11](11-evidencias-do-trimestre.md));
-- direita: **Oportunidades no segmento** — do vault (ver 05), reescritas como
+- direita: **Oportunidades no segmento** — do Oráculo (ver 05), reescritas como
   oportunidade, sem nome de cliente. Tire o que não fizer sentido e diga o quê.
 
 ### 9 · Encerramento

@@ -164,7 +164,7 @@ const JS = `
     'Perguntas como <b>"quais slides o ATE tem?"</b> respondem na hora, sem gastar tokens.',
     '<b>Horas poupadas</b> = itens entregues × tempo manual do cliente. Sem o tempo, o cartão fica "a confirmar".',
     'Banco e GLPI são consultados <b>só em leitura</b> — nada é alterado.',
-    'O <b>escopo</b> vem da nota do robô no vault — nunca é escrito de cabeça.',
+    'O <b>escopo</b> vem do Oráculo, o catálogo de robôs — nunca é escrito de cabeça.',
     'Oportunidades do segmento aparecem <b>sem nome de outros clientes</b>.'
   ];
 

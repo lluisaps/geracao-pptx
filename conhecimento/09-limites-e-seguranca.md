@@ -14,9 +14,13 @@
 - Só `GET` (mais `initSession`/`killSession`).
 - Não abre, comenta, atribui, muda status nem fecha chamado.
 
-## Vault: somente leitura
+## Oráculo: somente leitura, sem contrato
 
-- O agente lê as notas; não edita o vault. Nota errada → avise a gestora.
+- Tabelas `oraculo_*` no mesmo banco: valem as regras do banco acima.
+- **Nunca** selecionar coluna `*_enc` (valores, status, vigência e
+  vencimento do contrato, observações, cancelado). O ATE não mostra contrato,
+  esta máquina não tem a chave, e ler por fora pula a auditoria do Oráculo.
+- Escrita no Oráculo só pelo app dele. Projeto errado → avise a gestora.
 
 ## Git: o que pode e o que não pode entrar
 
@@ -34,8 +38,7 @@ histórico, nunca trocar de branch sem pedido.
 ## No chat do portal (bot de várias pessoas)
 
 O agente do chat é mais restrito que o do terminal: não grava nada fora da
-pasta da conversa (nem `status-local.json`, `valor-local.json`, vault ou
-código), não lê `.env` nem `.git` e não usa git. Classificação aprovada no
+pasta da conversa (nem `status-local.json`, `valor-local.json` ou código), não lê `.env` nem `.git` e não usa git. Classificação aprovada no
 chat vale só para aquele ATE. Detalhes e testes em
 [10-integracao-portal.md](10-integracao-portal.md).
 
@@ -44,8 +47,9 @@ chat vale só para aquele ATE. Detalhes e testes em
 - clone novo sem `.env`/planilha → peça credenciais e planilha;
 - cliente com vários robôs → liste e espere;
 - status sem classificação → proponha e espere o ok;
-- escopo sem nota no vault → peça o texto;
-- tempo manual/custo em branco → gere com "a confirmar", não pergunte de novo;
+- robô sem projeto no Oráculo → peça o escopo;
+- tempo manual em branco → proponha a estimativa pelo Oráculo (ver 02) e
+  espere o ok antes de gravar;
 - mês zerado → mostre como alerta antes de gerar;
 - pull que não é fast-forward → mostre o `git status`.
 

@@ -271,7 +271,7 @@ const INTENCOES = [
             return {
                 fonte: 'PROMPT.md → CABEÇALHO',
                 texto: 'O cabeçalho do pedido:\n\n' + campos.join('\n') +
-                    '\n\nO resto eu busco sozinho: números na planilha, no banco e no GLPI; escopo e segmento no vault; e os textos dos slides 6 a 8 nas **evidências do trimestre** (chamados, commits e pendências). Se quiser que entre algo que não está em registro, é só me dizer.',
+                    '\n\nO resto eu busco sozinho: números na planilha, no banco e no GLPI; escopo e segmento no **Oráculo**; e os textos dos slides 6 a 8 nas **evidências do trimestre** (chamados e commits). Se quiser que entre algo que não está em registro, é só me dizer.',
                 opcoes: ['Quais slides o ATE tem?']
             };
         }
@@ -281,7 +281,7 @@ const INTENCOES = [
         re: /\b(?:voce|vc)\s+(?:pode|consegue)\s+(?:alterar|apagar|mexer|gravar|escrever|editar)\b.*\b(?:banco|glpi|vault|chamado)\b|\bo\s+que\s+(?:voce|vc)\s+nao\s+(?:pode|faz)\b/,
         responder: () => ({
             fonte: C('09-limites-e-seguranca.md') + ' → O que o agente não faz',
-            texto: '**Banco, GLPI e vault são só leitura** — eu consulto, nunca altero.\n\n' +
+            texto: '**Banco, GLPI e Oráculo são só leitura** — eu consulto, nunca altero.\n\n' +
                 paraGestora(lerSecao(C('09-limites-e-seguranca.md'), 'O que o agente não faz'))
         })
     }
@@ -293,8 +293,8 @@ const METRICAS = [
     { re: /\b(?:horas?\s+poupadas?|horas?|dias?\s+uteis|economia|valor\s+(?:gerado|financeiro)|custo)\b/, arq: '02-valor-gerado.md', sec: 'As contas', nome: 'horas e economia' },
     { re: /\bassertividade\b|\bexcecao\s+de\s+negocio\b|\bfalha\s+do\s+robo\b/, arq: '07-status-e-assertividade.md', sec: null, nome: 'assertividade' },
     { re: /\bsla\b|\bchamados?\b/, arq: '04-glpi.md', sec: 'SLA', nome: 'SLA' },
-    { re: /\bescopo\b/, arq: '05-vault-obsidian.md', sec: 'Escopo: como condensar', nome: 'escopo' },
-    { re: /\boportunidades?\b|\bsegmento\b/, arq: '05-vault-obsidian.md', sec: 'Oportunidades no segmento', nome: 'oportunidades' },
+    { re: /\bescopo\b/, arq: '05-oraculo.md', sec: 'Escopo: como condensar', nome: 'escopo' },
+    { re: /\boportunidades?\b|\bsegmento\b/, arq: '05-oraculo.md', sec: 'Oportunidades no segmento', nome: 'oportunidades' },
     { re: /\bexecucoes\b|\bvolume\b|\bitens\s+processados\b/, arq: '03-banco-de-execucoes.md', sec: 'O que sai daqui', nome: 'execuções' },
     { re: /\bfalhas?\s+de\s+api\b|\bevitar\s+falhas\b|\bprevencao\b/, arq: '07-status-e-assertividade.md', sec: 'Grupos para volume e prevenção', nome: 'prevenção' }
 ];
@@ -320,7 +320,7 @@ const DOMINIO = new RegExp([
     'trimestre', '\\btri\\b', 'competencia', 'execu', 'assertividade', 'disponibilidade', '\\bsla\\b',
     'chamados?', 'glpi', 'escopo', 'entrega', 'melhoria', 'evolu', 'oportunidade', 'segmento',
     'prevencao', 'falha', 'status', 'volume', 'horas', 'economia', 'custo', 'tempo manual',
-    'valor gerado', 'vault', 'obsidian', 'planilha', 'banco', 'capa', 'encerramento', 'gera', 'monta',
+    'valor gerado', 'oraculo', 'oráculo', 'planilha', 'banco', 'capa', 'encerramento', 'gera', 'monta',
     'refaz', 'ajust', 'troca', 'tira', 'coloca', 'aprov', 'revis', 'confer', 'baixar', 'download',
     NOME_MES, '\\b20\\d{2}\\b', '\\bq[1-4]\\b'
 ].join('|'));
