@@ -85,7 +85,7 @@ const SCRIPT = `
     var box = document.createElement('div'); box.className = 'opcoes';
     var travar = function(){ box.querySelectorAll('button,input').forEach(function(x){ x.disabled = true; }); };
     if (tipo === 'opcoes') {
-      (Array.isArray(conteudo) ? conteudo : conteudo.split('|')).map(function(o){ return o.trim(); }).filter(Boolean).slice(0, 4)
+      (Array.isArray(conteudo) ? conteudo : conteudo.split('|')).map(function(o){ return o.trim(); }).filter(Boolean).slice(0, 10)
         .forEach(function(o){
           var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = o;
           bt.onclick = function(){ if (ocupado) return; travar(); enviar(o); };

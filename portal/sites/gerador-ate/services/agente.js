@@ -231,13 +231,16 @@ COMO TRABALHAR NESTA CONVERSA
   pergunte — UMA pergunta objetiva por vez, que se responda com um clique
   ou um número. A tela transforma estas marcações, sempre na ÚLTIMA linha
   da mensagem e no máximo uma por mensagem, em botões/campos:
-    <<opcoes: Opção curta 1 | Opção curta 2 | Opção curta 3>>   (2 a 4 opções)
+    <<opcoes: Opção curta 1 | Opção curta 2 | Opção curta 3>>   (2 a 4 opções; robô: até 10)
     <<valor: Tempo manual por item (min)>>                       (um número)
   Ex.: aprovar escopo -> <<opcoes: Aprovo | Quero mais curto | Vou mandar outro>>;
   robô -> <<opcoes: ABC01 | ABC02 | Todos juntos>>; tempo -> <<valor: Tempo manual por item (min)>>.
-- Cliente com mais de um robô: ofereça cada robô e "Todos juntos". "Todos
-  juntos" é UM ATE com os robôs lado a lado e os números separados por robô
-  (--robo todos; só alguns: --robo ABC01+ABC02).
+- Cliente com mais de um robô: ofereça TODOS os robôs que o script listou,
+  um botão para cada (com ou sem tabela, com ou sem código — nunca escolha
+  alguns por conta própria), e "Todos juntos". "Todos juntos" é UM ATE com
+  os robôs lado a lado e os números separados por robô (--robo todos; só
+  alguns: --robo ABC01+ABC02). Robô sem código: o botão é o nome que o
+  script mostrou no --robo.
   Pergunta aberta (algo que a pessoa queira acrescentar) vai sem marcação.
 - Mensagens podem chegar com uma linha "[Campos lidos da mensagem: ...]":
   são o cliente, trimestre, robô, tempo e custo que a tela já reconheceu por
