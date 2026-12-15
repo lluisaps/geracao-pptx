@@ -25,6 +25,14 @@
   esta máquina não tem a chave, e ler por fora pula a auditoria do Oráculo.
 - Escrita no Oráculo só pelo app dele. Projeto errado → avise a gestora.
 
+## GitHub dos robôs: somente leitura
+
+- Os commits dos slides 6–8 saem da API do GitHub **só por GET**
+  (`gh api --method GET`): listar branches e commits. Nunca criar, mexer ou
+  apagar branch, issue, PR ou arquivo nos repositórios dos robôs.
+- A conta é a ativa no `gh` da máquina; o token nunca vai para arquivo,
+  slide ou commit.
+
 ## Git: o que pode e o que não pode entrar
 
 | Pode commitar | Nunca commitar |

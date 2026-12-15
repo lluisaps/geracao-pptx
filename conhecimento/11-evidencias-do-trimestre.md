@@ -11,7 +11,7 @@ tal — nunca inventado.
 | Fonte | O que traz | Como |
 |---|---|---|
 | GLPI | chamados **do nó do robô** abertos no trimestre, com descrição e solução | GET `/Ticket/<id>` e `/Ticket/<id>/ITILSolution`, na mesma sessão do montar |
-| git | commits do repositório do robô no trimestre | `git log` no clone local (pasta irmã com o nome do repo); repositório pelo Oráculo (`oraculo_projeto_repositorio`); sem clone, os commits ficam "não deu para ler" |
+| git | commits do(s) repositório(s) do robô no trimestre, de **todas as branches** | repositórios pelo Oráculo (`oraculo_projeto_repositorio`, todos, não só o primeiro); commits **direto do GitHub** (GET pela conta logada no `gh`); sem GitHub, `git log --all` no clone local (pasta irmã com o nome do repo); sem os dois, "não deu para ler" |
 | banco | causas de exceção e de falha mais frequentes; última execução quando o trimestre zerou | os números do próprio montar; `SELECT MAX(time_exec)` |
 
 Grupos de chamado pela categoria: **Sustentação/Correção/Análise** =
@@ -62,7 +62,15 @@ rotina.
 
 - O título do chamado no GLPI costuma repetir a categoria; a **solução** é
   onde está o que foi feito — e às vezes é curta ("Horas lançadas").
-- Sem clone local do repositório (o Oráculo diz qual é),
-  não dá para listar os commits: o texto fica com `REVISAR`.
+- **Branch mais atualizada** não é sempre a `main`: o trabalho do trimestre
+  muitas vezes está em `develop` ou numa `feature/…` ainda não mesclada. Por
+  isso lê todas as branches (um commit em várias conta uma vez; merge não
+  conta) e o relatório diz qual é a mais atualizada — a do último commit.
+  Branch parada desde antes do trimestre nem é lida.
+- Os commits vêm do GitHub pela conta ativa no `gh` (`gh auth status`): ela
+  precisa enxergar os repositórios dos robôs. Sem `gh` ou sem acesso, cai no
+  clone local — que pode estar **desatualizado** (não faz fetch) — e a origem
+  no relatório diz isso. Sem os dois, o texto fica com `REVISAR`.
+- Repositório com mais de 60 branches: lê as 60 primeiras e avisa.
 - O gráfico de chamados do slide 4 é do **cliente** (volume, `--tudo`); as
   evidências são do **nó do robô**. Os dois números podem diferir.

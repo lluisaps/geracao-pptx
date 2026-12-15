@@ -952,7 +952,7 @@ def main_varios(cliente, robos, ini, fim, meses, competencia, saida, sem_banco):
             print("EVIDÊNCIAS DO TRIMESTRE — %s" % d["codigo"])
             print("=" * 68)
             soma, baldes = d["soma"], d["baldes"]
-            nota = ({"repositorio": d["proj"]["repositorios"][0]}
+            nota = ({"repositorios": d["proj"]["repositorios"]}
                     if d["proj"] and d["proj"]["repositorios"] else None)
             externo = sum(n for st, n in soma.items()
                           if grupo_do_status(st, baldes.get(st)) == "externo")
@@ -1307,7 +1307,7 @@ def main():
         # o repositório do robô agora vem do Oráculo; pendências e último
         # commit eram do vault e deixam de existir (sem clone, os commits
         # saem "não deu para ler" em vez de inventados)
-        nota_robo = ({"repositorio": proj["repositorios"][0]}
+        nota_robo = ({"repositorios": proj["repositorios"]}
                      if proj and proj["repositorios"] else None)
         externo = sum(n for st, n in soma.items()
                       if grupo_do_status(st, baldes.get(st)) == "externo")

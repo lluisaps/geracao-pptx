@@ -12,17 +12,20 @@ inventado:
            solução (GET em /Ticket/<id> e /Ticket/<id>/ITILSolution).
            Sustentação = correção; Melhoria = evolução; Monitoramento =
            acompanhamento de rotina.
-    git    commits do repositório do robô no trimestre — pelo clone local
-           (pasta irmã deste projeto com o nome do repositório) ou, sem
-           clone, os commits ficam "não deu para ler" (repositório pelo Oráculo).
+    git    commits do(s) repositório(s) do robô no trimestre, de TODAS as
+           branches — direto do GitHub (GET pela conta logada no gh); sem
+           acesso ao GitHub, pelo clone local (pasta irmã deste projeto com o
+           nome do repositório, "git log --all"); sem nenhum dos dois, os
+           commits ficam "não deu para ler" (repositórios pelo Oráculo).
     Oráculo  repositório do robô (oraculo_projeto_repositorio), via montar.py.
     banco  última execução do robô (para trimestre zerado) e as causas de
            exceção mais frequentes (vêm do montar.py).
 
 Nada aqui escreve em lugar nenhum: GLPI e banco são consultados por GET e
-SELECT, o git só por "git log".
+SELECT, o GitHub só por GET (gh api --method GET), o clone só por "git log".
 """
 import io
+import json
 import os
 import re
 import subprocess
@@ -114,11 +117,109 @@ def chamados_do_robo(sess, chamados, codigos, ini, fim):
 
 
 # -------------------------------------------------------------------- git
-def commits_do_robo(repositorio, ini, fim):
-    """(commits, origem). commits = [(data, assunto)] ou None se não deu
-    para saber. Só lê: "git log" num clone local, nunca fetch nem pull."""
-    if not repositorio:
-        return None, "nota do robô sem repositório"
+LIMITE_BRANCHES = 60   # repositório com mais branches que isso: lê as 60 primeiras e avisa
+
+
+def _gh_get(caminho, paginar=True):
+    """GET na API do GitHub pela conta logada no gh. Só GET, sempre: o
+    --method é explícito para o gh nunca virar POST por causa de um campo."""
+    out = subprocess.run(["gh", "api", "--method", "GET"] + (["--paginate"] if paginar else []) + [caminho],
+                         capture_output=True, text=True, encoding="utf-8", timeout=90)
+    if out.returncode != 0:
+        raise RuntimeError((out.stderr or out.stdout).strip().splitlines()[-1:] or ["erro"])
+    # --paginate junta as páginas como vários arrays JSON seguidos
+    itens, dec, txt, i = [], json.JSONDecoder(), out.stdout.strip(), 0
+    while i < len(txt):
+        obj, i = dec.raw_decode(txt, i)
+        itens.extend(obj if isinstance(obj, list) else [obj])
+        while i < len(txt) and txt[i].isspace():
+            i += 1
+    return itens
+
+
+def _dono_e_nome(url):
+    m = re.search(r"github\.com[/:]([^/\s]+)/([^/\s]+?)(?:\.git)?/?$", url or "")
+    return (m.group(1), m.group(2)) if m else (None, None)
+
+
+def commits_do_github(repositorio, ini, fim):
+    """(commits, origem) direto do GitHub, de todas as branches, sem merges.
+    A branch mais atualizada (último commit mais recente — nem sempre a main)
+    vai na origem. None se não deu (gh ausente, sem login, sem acesso)."""
+    from concurrent.futures import ThreadPoolExecutor
+    dono, nome = _dono_e_nome(repositorio)
+    if not dono:
+        return None, "repositório fora do GitHub"
+    d0, d1 = _limites(ini, fim)
+    base = "repos/%s/%s/commits?sha=%%s" % (dono, nome)
+
+    def ponta(br):
+        # último commit da branch: diz qual é a mais atualizada e se ela
+        # mexeu no trimestre (branch parada antes dele nem é lida)
+        c = _gh_get(base % br.replace("#", "%23") + "&per_page=1", paginar=False)
+        return br, ((c[0]["commit"]["committer"] or {}).get("date", "")[:10] if c else "")
+
+    def do_trimestre(br):
+        return _gh_get(base % br.replace("#", "%23")
+                       + "&since=%sT00:00:00Z&until=%sT00:00:00Z&per_page=100" % (d0.isoformat(), d1.isoformat()))
+
+    try:
+        branches = [b["name"] for b in _gh_get("repos/%s/%s/branches?per_page=100" % (dono, nome))]
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            pontas = sorted(ex.map(ponta, branches[:LIMITE_BRANCHES]), key=lambda x: x[1], reverse=True)
+            ativas = [br for br, d in pontas if d >= d0.isoformat()]
+            listas = list(ex.map(do_trimestre, ativas))
+    except (OSError, subprocess.TimeoutExpired, RuntimeError, ValueError, KeyError, IndexError) as e:
+        return None, "GitHub não respondeu para %s (%s)" % (nome, str(e)[:80])
+    vistos, commits = set(), []
+    for lista in listas:
+        for c in lista:
+            if c["sha"] in vistos or len(c.get("parents") or []) > 1:
+                continue
+            vistos.add(c["sha"])
+            data = (c["commit"]["author"] or {}).get("date", "")[:10]
+            if d0.isoformat() <= data < d1.isoformat():
+                commits.append((data, c["commit"]["message"].splitlines()[0].strip()))
+    commits.sort(reverse=True)
+    origem = "GitHub %s, %d branch(es)" % (nome, len(branches))
+    if pontas and pontas[0][1]:
+        br, d = pontas[0]
+        origem += ", mais atualizada: %s (%s/%s/%s)" % (br, d[8:10], d[5:7], d[:4])
+    if len(ativas) > 1:
+        origem += ", %d com commit no trimestre" % len(ativas)
+    if len(branches) > LIMITE_BRANCHES:
+        origem += " — só %d de %d branches lidas" % (LIMITE_BRANCHES, len(branches))
+    return commits, origem
+
+
+def commits_do_robo(repositorios, ini, fim):
+    """(commits, origem). commits = [(data, assunto)], mais recente primeiro,
+    ou None se não deu para saber. Por repositório: GitHub primeiro (todas as
+    branches); sem GitHub, o clone local. Nunca escreve: GET e "git log"."""
+    if isinstance(repositorios, str):
+        repositorios = [repositorios]
+    repositorios = [r for r in (repositorios or []) if r]
+    if not repositorios:
+        return None, "robô sem repositório no Oráculo"
+    todos, origens, algum = [], [], False
+    for r in repositorios:
+        c, o = commits_do_github(r, ini, fim)
+        if c is None:
+            c2, o2 = commits_do_clone(r, ini, fim)
+            if c2 is not None:
+                c, o = c2, "%s; %s" % (o, o2)
+            else:
+                o = "%s; %s" % (o, o2)
+        origens.append(o)
+        if c is not None:
+            algum = True
+            todos.extend(x for x in c if x not in todos)
+    todos.sort(reverse=True)
+    return (todos if algum else None), " | ".join(origens)
+
+
+def commits_do_clone(repositorio, ini, fim):
+    """(commits, origem) do clone local: "git log --all", nunca fetch nem pull."""
     nome = repositorio.rstrip("/").split("/")[-1].replace(".git", "")
     clone = os.path.join(os.path.dirname(RAIZ), nome)
     if not os.path.isdir(os.path.join(clone, ".git")):
@@ -293,8 +394,8 @@ def coletar(chamados_robo, codigos, ini, fim, nota, raizes, tabelas,
     chamados_robo já vem do montar.py (chamados_do_robo, na sessão dele)."""
     ev = OrderedDict()
     ev["chamados"] = chamados_robo or []
-    repo = (nota or {}).get("repositorio", "")
-    ev["commits"], ev["origem_commits"] = commits_do_robo(repo, ini, fim)
+    repos = (nota or {}).get("repositorios") or (nota or {}).get("repositorio", "")
+    ev["commits"], ev["origem_commits"] = commits_do_robo(repos, ini, fim)
     uc = (nota or {}).get("ultimo_commit")
     ev["ultimo_commit"] = "%s/%s/%s" % (uc[8:10], uc[5:7], uc[:4]) if uc and len(uc) >= 10 else None
     if ev["commits"] is None and uc:

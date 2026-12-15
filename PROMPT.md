@@ -369,8 +369,10 @@ Me devolve o .pptx.
 
 Os slides 6 a 8 continuam na mensagem porque são **do trimestre**: o que
 melhorou, o que se evitou, o que vem. O Oráculo é o que foi vendido, e isso
-não muda de um ATE para o outro. Os commits desses slides saem do
-repositório do robô cadastrado no Oráculo (`oraculo_projeto_repositorio`).
+não muda de um ATE para o outro. Os commits desses slides saem dos
+repositórios do robô cadastrados no Oráculo (`oraculo_projeto_repositorio`),
+lidos direto do GitHub em todas as branches — a mais atualizada nem sempre
+é a main — e, sem GitHub, do clone local.
 
 ## As fontes locais
 
