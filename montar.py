@@ -284,8 +284,78 @@ def agrupar_robos(linhas):
     return robos
 
 
+TABELA_DE_EXECUCAO = re.compile(r"^yank_\d+$", re.I)
+
+
+def _codigo_do_projeto(p):
+    """Código do robô no Oráculo; sem ele, o do nome do repositório
+    ('abc01-fluxo' -> ABC01) ou do nome do projeto."""
+    if p.get("codigo"):
+        return p["codigo"].upper()
+    for texto in [r.rstrip("/").split("/")[-1] for r in (p.get("repositorios") or [])] + [p.get("nome") or ""]:
+        m = re.match(r"\s*([A-Za-z]{2,4}\d{2,3})(?![A-Za-z0-9])", texto)
+        if m:
+            return m.group(1).upper()
+    return ""
+
+
+def robos_do_oraculo(cliente, no_chat):
+    """(cliente, robôs) do Oráculo, para cliente que não está na planilha.
+    Mesmo formato da planilha; a tabela de execução é a yank_<número> sem
+    sufixo (as _regra, _credencial... são auxiliares). Robô sem tabela no
+    Oráculo não tem como contar execução: fica de fora e é avisado.
+    Devolve None se o Oráculo também não conhece o cliente."""
+    import oraculo
+    try:
+        projetos = oraculo.carregar()
+    except Exception as e:  # sem banco/Oráculo: segue o erro da planilha
+        print("Oráculo indisponível (%s)." % str(e)[:80])
+        return None
+    alvo = normalizar(cliente)
+    nomes = OrderedDict()
+    for p in projetos:
+        nomes.setdefault(normalizar(p["cliente"] or ""), p["cliente"])
+    achados = [k for k in nomes if k and k == alvo]
+    if not achados and (len(alvo) >= 3 or not no_chat):
+        achados = [k for k in nomes if k and (alvo in k or k in alvo)]
+    if not achados:
+        return None
+    if len(achados) > 1:
+        sys.exit("o nome %r casa com %d clientes do Oráculo. Escreva o nome "
+                 "completo." % (cliente, len(achados)))
+    nome = nomes[achados[0]]
+    robos, sem_tabela = [], []
+    for p in projetos:
+        if p["cliente"] != nome:
+            continue
+        execucao = [t for t in p["tabelas"] if TABELA_DE_EXECUCAO.match(t)] or p["tabelas"][:1]
+        codigo = _codigo_do_projeto(p)
+        if not execucao:
+            sem_tabela.append(codigo or p["nome"])
+            continue
+        robos.append({
+            "codigo": codigo,
+            "descricao": p["nome"],
+            "obs": "",
+            "somavel": False,
+            "quebra": "",
+            "tabelas": execucao,
+            "linhas": ["Oráculo"],
+            "oraculo_id": p["id"],
+        })
+    print("o cliente não está na planilha: robôs pelo Oráculo (%s)." % nome)
+    if sem_tabela:
+        print("ATENÇÃO: sem tabela de execução no Oráculo, fora do ATE: %s.\n"
+              "         Para entrarem, ponha a tabela na planilha ou no Oráculo."
+              % ", ".join(sem_tabela))
+    if not robos:
+        sys.exit("nenhum robô desse cliente tem tabela de execução no Oráculo.")
+    return nome, robos
+
+
 def resolver_robos(caminho, cliente):
-    """Todos os robôs do cliente pedido, na ordem da planilha."""
+    """Todos os robôs do cliente pedido, na ordem da planilha. Cliente que
+    não está na planilha: os robôs vêm do Oráculo."""
     linhas = ler_planilha(caminho)
     alvo = normalizar(cliente)
     clientes = OrderedDict()
@@ -300,10 +370,13 @@ def resolver_robos(caminho, cliente):
     if not achados and (len(alvo) >= 3 or not no_chat):
         achados = [k for k in clientes if alvo in k or k in alvo]
     if not achados:
+        pelo_oraculo = robos_do_oraculo(cliente, no_chat)
+        if pelo_oraculo:
+            return pelo_oraculo
         if no_chat:
-            sys.exit("o cliente %r não está na planilha. Confira o nome "
-                     "(como está na planilha de robôs)." % cliente)
-        sys.exit("o cliente %r não está na planilha. Clientes disponíveis:\n  %s"
+            sys.exit("o cliente %r não está na planilha nem no Oráculo. Confira o "
+                     "nome (como está na planilha de robôs)." % cliente)
+        sys.exit("o cliente %r não está na planilha nem no Oráculo. Clientes da planilha:\n  %s"
                  % (cliente, "\n  ".join(sorted(
                      {l["cliente"] for l in linhas}))))
     if len(achados) > 1:
@@ -371,8 +444,8 @@ def escolher_robo(robos, pedido):
     if not pedido:
         if len(robos) == 1:
             return robos[0]
-        return listar_robos(robos, "esse cliente tem %d robôs na planilha."
-                            % len(robos))
+        return listar_robos(robos, "esse cliente tem %d robôs %s."
+                            % (len(robos), "no Oráculo" if robos[0]["linhas"] == ["Oráculo"] else "na planilha"))
 
     if pedido.strip().isdigit():
         linha = int(pedido.strip())
@@ -812,8 +885,12 @@ def bloco_volume(por_mes, baldes, cfg):
 def projeto_do_robo(oraculo, todos_oraculo, cliente, robo):
     """O projeto do Oráculo deste robô, ou None. Sem código na OBS, o código
     vem do Oráculo (pela tabela) e é gravado no robo."""
-    achados = oraculo.projetos_do_robo(todos_oraculo, cliente, robo["codigo"],
-                                       robo["tabelas"])
+    if robo.get("oraculo_id"):
+        # robô que já veio do Oráculo (cliente fora da planilha)
+        achados = [p for p in todos_oraculo if p["id"] == robo["oraculo_id"]]
+    else:
+        achados = oraculo.projetos_do_robo(todos_oraculo, cliente, robo["codigo"],
+                                           robo["tabelas"])
     if not achados and robo["codigo"]:
         # código da planilha que não está no nome do projeto: tenta a tabela
         achados = oraculo.projetos_do_robo(todos_oraculo, cliente, None,
