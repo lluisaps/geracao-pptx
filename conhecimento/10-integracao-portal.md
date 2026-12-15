@@ -38,23 +38,36 @@ Cada conversa tem uma pasta própria (params.json, .pptx, PNGs); o
   que abril zerou?") **sempre vai ao agente**.
 - **Campos do pedido** em qualquer jeito comum de escrever — trimestre
   (`2026-04 a 2026-06`, "abril a junho de 2026", "abr/26 a jun/26",
-  "2º tri 2026", "Q2/26"), cliente ("ATE da …", "cliente: …"), robô,
+  "2º tri 2026", "Q2/26"; **sem o ano** — "setembro a novembro",
+  "jul-set", "3º tri" — vale o período mais recente que já terminou ou
+  termina neste mês), cliente ("ATE da …", "cliente: …"), robô,
   competência, tempo manual e custo/hora ("a confirmar" vale só para o
   campo citado) → viram a **ficha do pedido** no painel e uma linha
   `[Campos lidos da mensagem: …]` na frente da mensagem do agente.
   "Tempo de execução de 40 min" é do robô e **não** vira tempo manual.
 
-Testes: `node sites/gerador-ate/teste-rapidas.js` (52 casos, sem agente,
+Testes: `node sites/gerador-ate/teste-rapidas.js` (67 casos, sem agente,
 sem banco).
 
 ## Visual
 
-Tema **claro** com **roxo e azul** de destaque (`views/tema.js`): fundo
-branco-lavanda com brilhos suaves, cartões e balões brancos com sombra leve,
-gradiente roxo → azul na mensagem da pessoa, no botão de enviar, no botão de
-baixar e na trilha de etapas. O assistente é um **robozinho** (SVG em
-`ICONE`), no avatar e na marca do topo. Cores em variáveis no `:root`; o
-`TEMA` recolore as telas de carregamento.
+"Suíte de bancada" (dez/2026), igual nos dois bots (`views/tema.js` no ATE,
+`views/pagina.js` no Diário de Horas):
+
+- **Barra de topo em tinta índigo** (`#17123A`) com a logo, as guias e os
+  botões — é o único elemento forte. O resto é papel frio (`#F4F5F9`),
+  branco e linha fina; sem manchas de gradiente no fundo.
+- **Cada bot tem a sua cor**: ATE violeta (`#5B3FF0`), Diário azul
+  (`#2563EB`). Gradiente só no ladrilho da logo.
+- **Logos**: ATE = deck de slides com barras subindo no da frente; Diário =
+  relógio com um arco de tempo. Glifo branco (`ICONE`) num ladrilho em
+  gradiente; `MARCA` é a logo pronta, usada nas guias (`meta.marca`).
+- Abertura em pergunta, alinhada à esquerda ("Qual ATE vamos montar?",
+  "O que você fez hoje?"); sugestões em lista. Mensagem da pessoa em balão
+  tinta; botão de enviar tinta que vira a cor do bot no hover.
+- Sem rótulo em CAIXA ALTA e sem palavra solta em gradiente no título.
+- Fonte: Segoe UI Variable (Display nos títulos, Text no corpo); números
+  tabulares em horas e tabelas.
 
 ## Telas de carregamento
 
@@ -119,6 +132,12 @@ instrução:
 No Windows, regra de permissão com caminho absoluto precisa do formato
 `//c/Users/...` (unidade minúscula, sem dois-pontos). `//C:/...` é ignorado
 **em silêncio** — testado com o `claude.exe` 2.1.319.
+
+Repositório em pasta **com espaço** (ex.: OneDrive "Documentos - Empresa"):
+o caminho do script vai **entre aspas** no comando **e na regra**
+(`scriptNoComando`). Regra sem aspas não casa com o comando com aspas, e o
+`claude -p` responde "requires approval" — no chat isso aparece como "a busca
+dos dados foi bloqueada". Sem aspas no comando, o Python quebra no espaço.
 
 **Classificação e frases aprovadas no chat valem só para aquele ATE**: vão
 para `status-conversa.json` / `valor-conversa.json` na pasta da conversa, que
@@ -200,3 +219,38 @@ bolha, ficha), traversal na API, corpo gigante, ReDoS (pior caso 5 ms com
 Risco residual: o agente **lê a base `conhecimento/`** (genérica, sem dado
 de cliente) e o **resultado dos scripts** da conversa dele — que traz dados
 do cliente pedido. `simular.js` não tem login: só para uso local.
+
+## Diário de Horas (segundo site, MOCK)
+
+Ao lado do chat do ATE, numa guia, há o site `diario-horas`
+([`portal/sites/diario-horas/`](../portal/sites/diario-horas/)): a
+pessoa escreve "2h no chamado 1234 ontem, ajuste no login", o bot monta um
+**cartão** (chamado, data, duração, descrição) e só grava no clique
+**Confirmar lançamento**. Várias por mensagem: uma por linha ou com `;`.
+
+- **Por regex, sem agente** (`services/interpretar.js`): duração (`2h`,
+  `1h30`, `1,5h`, `1:45`, `45 min`, "meia hora"), data (hoje, ontem,
+  anteontem, `dd/mm[/aaaa]`, dia da semana = o último), chamado (`chamado`,
+  `ticket`, `#`, ou número solto de 3–7 dígitos). O que não der para ler
+  fica em vermelho no cartão — nada é adivinhado.
+- Avisos: mais de 12 h, fim de semana, mais de 31 dias. O servidor valida
+  de novo e **recusa** data futura e campo vazio.
+- **Hoje é mock** (`services/registro.js`): os lançamentos ficam em memória
+  e somem ao reiniciar. **Nada vai ao GLPI** — a regra "GLPI somente
+  leitura" ([09](09-limites-e-seguranca.md)) continua valendo.
+- Decisões para a versão real: cada pessoa lança com o **próprio token de
+  API do GLPI** (a hora cai no nome dela); o destino é uma **Tarefa no
+  chamado** (`TicketTask`, `actiontime` em segundos). O passo a passo da
+  API está no topo de `registro.js`. Ligar a escrita exige atualizar o 09
+  no mesmo commit.
+
+Os dois bots ficam como **guias lado a lado no topo** (entre a marca e os
+botões de cada bot): a troca de guia não recarrega nem perde a conversa.
+Não é menu de escolha nem tela dividida. Simular assim (na raiz):
+
+```
+node sites/diario-horas/simular.js [porta]
+```
+
+Testes do intérprete: `node sites/diario-horas/teste-interpretar.js`
+(32 casos, sem servidor).

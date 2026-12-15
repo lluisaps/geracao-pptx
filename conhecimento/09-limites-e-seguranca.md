@@ -13,6 +13,9 @@
 
 - Só `GET` (mais `initSession`/`killSession`).
 - Não abre, comenta, atribui, muda status nem fecha chamado.
+- O Diário de Horas do portal é **mock**: não escreve no GLPI. Ligar a
+  escrita (tarefa com tempo no chamado) é decisão explícita e muda esta
+  regra no mesmo commit — ver [10](10-integracao-portal.md).
 
 ## Oráculo: somente leitura, sem contrato
 

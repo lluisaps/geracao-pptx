@@ -5,7 +5,9 @@ module.exports = {
         nome: 'Gerador de ATE',
         icone: '📑',
         cor: 'teal',
-        url: '/gerador-ate'
+        url: '/gerador-ate',
+        // logo pronta (ladrilho + glifo), para as guias do topo
+        marca: require('./views/tema').MARCA
     },
     register(app) {
         const router = require('./routes');

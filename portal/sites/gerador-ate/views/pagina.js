@@ -5,6 +5,17 @@ const carregamento = require('./carregamento');
 // estilo da página: views/tema.js (escuro, roxo e azul)
 const { STYLES, TEMA, ICONE } = require('./tema');
 
+// ícones de linha, na cor do texto
+const ic = (d, w) => `<svg viewBox="0 0 24 24" width="${w || 16}" height="${w || 16}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = {
+    voltar: ic('<path d="M15 18l-6-6 6-6"/>'),
+    mais: ic('<path d="M12 5v14M5 12h14"/>'),
+    slides: ic('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>'),
+    enviar: ic('<path d="M5 12h14M13 6l6 6-6 6"/>', 17),
+    comecar: ic('<rect x="4" y="5" width="16" height="13" rx="2"/><path d="M8 14v-2M12 14v-4M16 14v-6"/>'),
+    raio: ic('<path d="M13 3L5 13h6l-1 8 8-10h-6l1-8z"/>', 15)
+};
+
 const SCRIPT = `
 (function(){
   var BASE = '/gerador-ate/api';
@@ -100,8 +111,9 @@ const SCRIPT = `
     var dl = $('ficha-campos'); dl.innerHTML = '';
     var val = {
       cliente: f.cliente, trimestre: f.ini ? (f.ini + ' a ' + f.fim) : null, competencia: f.competencia, robo: f.robo,
-      minutos_por_item: ('minutos_por_item' in f) ? (f.minutos_por_item == null ? 'a confirmar' : String(f.minutos_por_item).replace('.', ',') + ' min/item') : null,
-      custo_hora: ('custo_hora' in f) ? (f.custo_hora == null ? 'a confirmar' : 'R$ ' + String(f.custo_hora).replace('.', ',') + '/h') : null
+      // tempo e custo nunca ficam vazios: sem o dado do cliente entra a estimativa (referência base)
+      minutos_por_item: (('minutos_por_item' in f) && f.minutos_por_item != null) ? String(f.minutos_por_item).replace('.', ',') + ' min/item' : 'estimativa',
+      custo_hora: (('custo_hora' in f) && f.custo_hora != null) ? 'R$ ' + String(f.custo_hora).replace('.', ',') + '/h' : 'estimativa'
     };
     Object.keys(ROTULOS).forEach(function(k){
       if (!val[k] && (k === 'competencia' || k === 'robo')) return;
@@ -112,8 +124,16 @@ const SCRIPT = `
     $('ficha').style.display = 'block';
   }
 
+  // o painel fica escondido até o agente começar a gerar o ATE
+  function ligarPainel(){
+    if (document.body.classList.contains('com-painel')) return;
+    document.body.classList.add('com-painel');
+    sincronizarPainel();
+  }
+
   function mostrarSlides(ev){
     if (!ev.arquivo) return;
+    ligarPainel();
     $('painel-vazio').style.display = 'none';
     var a = $('baixar'); a.style.display = 'inline-block';
     a.href = BASE + '/conversas/' + conversa + '/download?v=' + ev.versao;
@@ -122,14 +142,44 @@ const SCRIPT = `
     var box = $('slides'); box.innerHTML = '';
     ev.slides.forEach(function(nome, i){
       var f = document.createElement('figure');
+      var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'slide-btn';
+      bt.setAttribute('aria-label', 'Ampliar slide ' + (i + 1));
       var img = document.createElement('img');
       img.src = BASE + '/conversas/' + conversa + '/slides/' + encodeURIComponent(nome) + '?v=' + ev.versao;
-      img.alt = 'Slide ' + (i + 1);
-      img.onclick = function(){ $('zoom-img').src = img.src; $('zoom').style.display = 'flex'; };
+      img.alt = 'Slide ' + (i + 1) + ' de ' + ev.slides.length;
+      bt.onclick = function(){ abrirZoom(img.src, img.alt, bt); };
+      bt.appendChild(img);
       var c = document.createElement('figcaption'); c.textContent = 'Slide ' + (i + 1);
-      f.appendChild(img); f.appendChild(c); box.appendChild(f);
+      f.appendChild(bt); f.appendChild(c); box.appendChild(f);
     });
+    $('contagem').textContent = ev.slides.length;
+    $('ver-slides').setAttribute('aria-label', 'Ver slides (' + ev.slides.length + ')');
+    avisar('Apresentação pronta: ' + ev.slides.length + ' slides.' + (estreita() ? ' Toque em Slides para ver.' : ''));
   }
+
+  // ----- gaveta de slides (tablet e celular) e zoom acessível
+  function estreita(){ return window.matchMedia('(max-width:900px)').matches; }
+  function avisar(t){ var a = $('aviso-sr'); a.textContent = ''; setTimeout(function(){ a.textContent = t; }, 50); }
+  var focoAntes = null;
+  function painel(abrir){
+    var p = $('painel');
+    p.classList.toggle('aberto', abrir); $('veu').classList.toggle('aberto', abrir);
+    $('ver-slides').setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    if (estreita()) p.setAttribute('aria-hidden', abrir ? 'false' : 'true'); else p.removeAttribute('aria-hidden');
+    if (abrir) { focoAntes = document.activeElement; $('fechar-painel').focus(); }
+    else if (focoAntes) { focoAntes.focus(); focoAntes = null; }
+  }
+  function sincronizarPainel(){
+    var p = $('painel');
+    if (!estreita()) { p.classList.remove('aberto'); $('veu').classList.remove('aberto'); p.removeAttribute('aria-hidden'); }
+    else if (!p.classList.contains('aberto')) p.setAttribute('aria-hidden', 'true');
+  }
+  var focoZoom = null;
+  function abrirZoom(src, alt, origem){
+    focoZoom = origem; $('zoom-img').src = src; $('zoom-img').alt = alt;
+    $('zoom').style.display = 'flex'; $('zoom-fechar').focus();
+  }
+  function fecharZoom(){ $('zoom').style.display = 'none'; if (focoZoom) { focoZoom.focus(); focoZoom = null; } }
 
   async function garantirConversa(){
     if (conversa) return;
@@ -143,7 +193,7 @@ const SCRIPT = `
     texto = texto.trim(); if (!texto || ocupado) return;
     ocupado = true; $('enviar').disabled = true; $('texto').value = ''; ajustar();
     bolha('voce').textContent = texto;
-    var b = bolha('agente');
+    var b = bolha('agente'); b.setAttribute('aria-busy', 'true');
     var corpo = '', opcoesProntas = null, fonteRapida;
     var conteudo = document.createElement('div');
     conteudo.innerHTML = '<span class="digitando">…</span>';
@@ -186,7 +236,7 @@ const SCRIPT = `
           if (ev.tipo === 'texto') { corpo += ev.texto; desenhar(false); }
           else if (ev.tipo === 'ferramenta') {
             car.etapa(ev.rotulo);
-            if (ev.rotulo.indexOf('Gerando a apresenta') >= 0) window.YCarregador.esqueleto(true);
+            if (ev.rotulo.indexOf('Gerando a apresenta') >= 0) { ligarPainel(); window.YCarregador.esqueleto(true); }
           }
           else if (ev.tipo === 'slides') { window.YCarregador.esqueleto(false); mostrarSlides(ev); }
           else if (ev.tipo === 'opcoes') opcoesProntas = ev.opcoes;
@@ -207,6 +257,7 @@ const SCRIPT = `
       window.YCarregador.esqueleto(false);
       corpo += '\\n\\n**Erro:** ' + e.message; desenhar(true);
     } finally {
+      b.setAttribute('aria-busy', 'false');
       ocupado = false; $('enviar').disabled = false; $('texto').focus();
     }
   }
@@ -225,7 +276,20 @@ const SCRIPT = `
     });
   });
   $('nova').addEventListener('click', function(){ if (!ocupado) location.reload(); });
-  $('zoom').addEventListener('click', function(){ this.style.display = 'none'; });
+  $('zoom').addEventListener('click', function(e){ if (e.target !== $('zoom-img')) fecharZoom(); });
+  $('zoom-fechar').addEventListener('click', fecharZoom);
+  $('ver-slides').addEventListener('click', function(){ painel(!$('painel').classList.contains('aberto')); });
+  $('fechar-painel').addEventListener('click', function(){ painel(false); });
+  $('veu').addEventListener('click', function(){ painel(false); });
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    if ($('zoom').style.display === 'flex') fecharZoom();
+    else if ($('painel').classList.contains('aberto')) painel(false);
+  });
+  window.matchMedia('(max-width:900px)').addEventListener('change', sincronizarPainel);
+  sincronizarPainel();
+  // no celular a dica do Enter não cabe numa linha (e não há Shift no teclado de toque)
+  if (window.matchMedia('(max-width:560px), (pointer:coarse)').matches) $('texto').placeholder = 'Escreva para o agente…';
   window.geradorAte = { enviar: enviar };
   window.YCarregador.vinheta();
 })();
@@ -248,35 +312,38 @@ ${carregamento.VINHETA}
 <div class="header-nav">
   <div class="marca-topo"><i>${ICONE}</i><span>Gerador de ATE</span></div>
   <div class="nav-acoes">
-    <a class="home-button" href="/${sufixo}">&larr; Menu Principal</a>
-    <button class="home-button" id="nova" type="button">＋ Nova conversa</button>
+    <button class="home-button ver-slides" id="ver-slides" type="button" aria-controls="painel" aria-expanded="false" aria-label="Ver slides">
+      ${I.slides}<span class="rotulo">Slides</span><span class="contagem" id="contagem"></span></button>
+    <a class="home-button" href="/${sufixo}" aria-label="Voltar ao menu principal">${I.voltar}<span class="rotulo">Menu principal</span></a>
+    <button class="home-button" id="nova" type="button" aria-label="Nova conversa">${I.mais}<span class="rotulo">Nova conversa</span></button>
   </div>
 </div>
-<div class="app">
-  <section class="chat">
-    <div class="mensagens" id="mensagens">
+<main class="app">
+  <section class="chat" aria-label="Conversa com o agente">
+    <div class="mensagens" id="mensagens" role="log" aria-live="polite" aria-relevant="additions">
       <div class="boasvindas" id="boasvindas">
-        <div class="selo">Assistente de apresentações</div>
-        <h1>Monte o ATE do trimestre<br><span>conversando</span></h1>
-        <p>Converse com o agente: diga o cliente e o trimestre, responda o que ele perguntar e peça ajustes.<br>
-        Ele consulta planilha, banco, GLPI e o Oráculo (só leitura), e gera no modelo oficial.</p>
+        <div class="selo" aria-hidden="true">${ICONE}</div>
+        <h1>Qual ATE vamos montar?</h1>
+        <p>Diga o cliente e o trimestre. Eu busco os números no banco, no GLPI e no Oráculo, só para leitura, mostro tudo para você conferir e gero no modelo oficial.</p>
         <div class="sugestoes">
-          <button type="button" data-texto="ATE da , abril a junho de 2026. Tempo manual  min por item, custo/hora R$ ">Começar um ATE</button>
-          <button type="button" data-enviar="1" data-texto="Quais slides o ATE tem?">⚡ Quais slides o ATE tem?</button>
-          <button type="button" data-enviar="1" data-texto="O que você precisa de mim?">⚡ O que você precisa de mim?</button>
-          <button type="button" data-enviar="1" data-texto="De onde vem a disponibilidade?">⚡ De onde vem a disponibilidade?</button>
+          <button type="button" data-texto="ATE da , abril a junho de 2026. Tempo manual  min por item, custo/hora R$ "><span class="ic">${I.comecar}</span>Começar um ATE<span class="dica-s">preenche o pedido para você completar</span></button>
+          <button type="button" data-enviar="1" data-texto="Quais slides o ATE tem?"><span class="ic ja">${I.raio}</span>Quais slides o ATE tem?<span class="dica-s">resposta na hora</span></button>
+          <button type="button" data-enviar="1" data-texto="O que você precisa de mim?"><span class="ic ja">${I.raio}</span>O que você precisa de mim?<span class="dica-s">resposta na hora</span></button>
+          <button type="button" data-enviar="1" data-texto="De onde vem a disponibilidade?"><span class="ic ja">${I.raio}</span>De onde vem a disponibilidade?<span class="dica-s">resposta na hora</span></button>
         </div>
       </div>
     </div>
     <div class="entrada">
       <div class="caixa">
-        <textarea id="texto" rows="1" placeholder="Escreva para o agente… (Enter envia, Shift+Enter quebra linha)"></textarea>
-        <button id="enviar" type="button">Enviar <span aria-hidden="true">➜</span></button>
+        <label for="texto" class="sr">Mensagem para o agente</label>
+        <textarea id="texto" rows="1" placeholder="Escreva para o agente… (Enter envia, Shift+Enter quebra linha)" aria-describedby="nota-agente"></textarea>
+        <button id="enviar" type="button" aria-label="Enviar mensagem"><span class="txt">Enviar</span>${I.enviar}</button>
       </div>
-      <div class="nota">O agente pode errar: confira os números na conferência antes de mandar ao cliente.</div>
+      <div class="nota" id="nota-agente">O agente pode errar: confira os números na conferência antes de mandar ao cliente.</div>
     </div>
   </section>
-  <aside class="painel">
+  <aside class="painel" id="painel" aria-label="Apresentação gerada">
+    <button class="fechar-painel" id="fechar-painel" type="button" aria-label="Fechar slides">✕</button>
     <div class="ficha" id="ficha" style="display:none">
       <h3>Ficha do pedido <span style="font-weight:400">(lida das suas mensagens)</span></h3>
       <dl id="ficha-campos"></dl>
@@ -288,8 +355,13 @@ ${carregamento.VINHETA}
     ${carregamento.ESQUELETO}
     <div class="slides" id="slides"></div>
   </aside>
+</main>
+<div class="veu" id="veu" aria-hidden="true"></div>
+<div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="Slide ampliado">
+  <button class="zoom-fechar" id="zoom-fechar" type="button" aria-label="Fechar slide ampliado">✕</button>
+  <img id="zoom-img" alt="Slide ampliado">
 </div>
-<div class="zoom" id="zoom"><img id="zoom-img" alt="Slide ampliado"></div>
+<div class="sr" id="aviso-sr" aria-live="assertive"></div>
 ${getGlobalScripts()}
 <script>${carregamento.JS}</script>
 <script>${SCRIPT}</script>
