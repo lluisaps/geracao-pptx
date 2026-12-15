@@ -299,6 +299,63 @@ def _codigo_do_projeto(p):
     return ""
 
 
+def repositorios_do_codigo(codigo, org="yanksolutions"):
+    """Repositórios do GitHub cujo nome começa com o código do robô
+    ('abc08-fluxo', 'abc08---outro'). Só GET. [] se o gh não responder."""
+    import evidencias
+    if not codigo:
+        return []
+    if not hasattr(repositorios_do_codigo, "cache"):
+        try:
+            repositorios_do_codigo.cache = [
+                r["html_url"] for r in evidencias._gh_get("orgs/%s/repos?per_page=100" % org)]
+        except Exception as e:                         # noqa: BLE001
+            print("GitHub indisponível para achar repositórios (%s)." % str(e)[:80])
+            repositorios_do_codigo.cache = []
+    pref = re.compile(r"^%s(?![0-9A-Za-z])" % re.escape(codigo.lower()))
+    return [u for u in repositorios_do_codigo.cache
+            if pref.match(u.rstrip("/").split("/")[-1].lower())]
+
+
+def robos_do_glpi(cliente, conhecidos):
+    """Robôs do cliente pelas subentidades do GLPI ('ABC08 - Nome'), fora os
+    códigos já conhecidos e o que está em 'Arquivo Morto'. Só GET."""
+    import html
+    import glpi_sla
+    try:
+        sess = glpi_sla.abrir_sessao()
+    except Exception as e:                             # noqa: BLE001
+        print("GLPI indisponível para listar robôs (%s)." % str(e)[:80])
+        return []
+    try:
+        nos = glpi_sla.resolver_entidades(sess, cliente)
+        caminhos = [html.unescape(n.get("completename") or "") for n in nos]
+        achados = OrderedDict()
+        for e in glpi_sla.listar_entidades(sess):
+            cn = html.unescape(e.get("completename") or "")
+            if "arquivo morto" in cn.lower() or not any(cn.startswith(c + " > ") for c in caminhos):
+                continue
+            folha = cn.split(">")[-1].strip()
+            m = glpi_sla.CODIGO_ROBO.match(folha.upper())
+            if m and m.group(0) not in conhecidos:
+                achados.setdefault(m.group(0), re.sub(r"^\S+\s*[—–-]\s*", "", folha))
+    except SystemExit as e:
+        print("GLPI: %s" % e)
+        return []
+    finally:
+        try:
+            glpi_sla._req(glpi_sla.BASE + "/killSession",
+                          {"App-Token": glpi_sla.APP, "Session-Token": sess})
+        except Exception:                              # noqa: BLE001
+            pass
+    return [{
+        "sem_tabela": True, "rotulo": cod, "codigo": cod,
+        "descricao": "%s — %s" % (cod, desc), "obs": "", "somavel": False,
+        "quebra": "", "tabelas": [], "linhas": ["GLPI"],
+        "repositorios": repositorios_do_codigo(cod),
+    } for cod, desc in sorted(achados.items())]
+
+
 def robos_do_oraculo(cliente, no_chat):
     """(cliente, robôs) do Oráculo, para cliente que não está na planilha.
     Mesmo formato da planilha; a tabela de execução é a yank_<número> sem
@@ -348,7 +405,16 @@ def robos_do_oraculo(cliente, no_chat):
             "linhas": ["Oráculo"],
             "oraculo_id": p["id"],
         })
+    # o Oráculo nem sempre tem todos: robô com subentidade no GLPI e sem
+    # projeto no Oráculo entra também (sem escopo, sem tabela)
+    so_glpi = robos_do_glpi(nome, {r["codigo"] for r in robos if r["codigo"]})
+    robos.extend(so_glpi)
+    sem_tabela.extend(r["codigo"] for r in so_glpi)
     print("o cliente não está na planilha: robôs pelo Oráculo (%s)." % nome)
+    if so_glpi:
+        print("ATENÇÃO: sem projeto no Oráculo, achados no GLPI: %s. Sem escopo\n"
+              "         (peça o texto) e sem tabela; entram com GLPI e git."
+              % ", ".join(r["codigo"] for r in so_glpi))
     if sem_tabela:
         print("ATENÇÃO: sem tabela de execução no Oráculo: %s. Entra(m) só com\n"
               "         GLPI e git, sem números de execução (para tê-los, ponha a\n"
@@ -1044,8 +1110,9 @@ def main_varios(cliente, robos, ini, fim, meses, competencia, saida, sem_banco):
             print("EVIDÊNCIAS DO TRIMESTRE — %s" % d["codigo"])
             print("=" * 68)
             soma, baldes = d["soma"], d["baldes"]
-            nota = ({"repositorios": d["proj"]["repositorios"]}
-                    if d["proj"] and d["proj"]["repositorios"] else None)
+            repos = ((d["proj"] or {}).get("repositorios")
+                     or d["robo"].get("repositorios"))
+            nota = {"repositorios": repos} if repos else None
             externo = sum(n for st, n in soma.items()
                           if grupo_do_status(st, baldes.get(st)) == "externo")
             exc = sorted(((st, n) for st, n in soma.items()
@@ -1420,8 +1487,8 @@ def main():
         # o repositório do robô agora vem do Oráculo; pendências e último
         # commit eram do vault e deixam de existir (sem clone, os commits
         # saem "não deu para ler" em vez de inventados)
-        nota_robo = ({"repositorios": proj["repositorios"]}
-                     if proj and proj["repositorios"] else None)
+        repos = (proj or {}).get("repositorios") or robo.get("repositorios")
+        nota_robo = {"repositorios": repos} if repos else None
         externo = sum(n for st, n in soma.items()
                       if grupo_do_status(st, baldes.get(st)) == "externo")
         excecoes_top = sorted(((st, n) for st, n in soma.items()

@@ -231,7 +231,7 @@ COMO TRABALHAR NESTA CONVERSA
   pergunte — UMA pergunta objetiva por vez, que se responda com um clique
   ou um número. A tela transforma estas marcações, sempre na ÚLTIMA linha
   da mensagem e no máximo uma por mensagem, em botões/campos:
-    <<opcoes: Opção curta 1 | Opção curta 2 | Opção curta 3>>   (2 a 4 opções; robô: até 10)
+    <<opcoes: Opção curta 1 | Opção curta 2 | Opção curta 3>>   (2 a 4 opções; robô: até 20)
     <<valor: Tempo manual por item (min)>>                       (um número)
   Ex.: aprovar escopo -> <<opcoes: Aprovo | Quero mais curto | Vou mandar outro>>;
   robô -> <<opcoes: ABC01 | ABC02 | Todos juntos>>; tempo -> <<valor: Tempo manual por item (min)>>.

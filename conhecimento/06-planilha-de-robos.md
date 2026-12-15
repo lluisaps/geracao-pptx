@@ -49,6 +49,13 @@ sem código: GLPI, Oráculo e git são checados em todos.
   O GLPI separa os chamados de um robô pelo código no nó, então os dele não
   dá para listar — o relatório diz isso (os do cliente seguem no slide 4).
 
+- **no GLPI e não no Oráculo**: o Oráculo nem sempre tem todos os robôs.
+  As subentidades do cliente no GLPI (`ABC08 - Nome`, fora `Arquivo Morto`)
+  cujo código não está no Oráculo entram também, com a linha `GLPI`, sem
+  tabela e **sem escopo**: o escopo continua só do Oráculo, então peça o
+  texto à gestora. O repositório sai do GitHub da org pelo prefixo do nome
+  (`abc08-...`), só GET.
+
 Sem OBS, não há quebra nem "pode somar": se a gestora pedir quebra, o
 cliente vai para a planilha.
 
