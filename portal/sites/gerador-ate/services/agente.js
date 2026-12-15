@@ -57,6 +57,18 @@ function caminhoScript(nome) {
     return m ? `/${m[1].toLowerCase()}/${m[2]}` : p;
 }
 
+/**
+ * O script como ele vai na linha de comando — e, IGUAL, na regra de
+ * permissão. Caminho com espaço ("OneDrive - Empresa") precisa de aspas:
+ * sem elas o Python recebe só o pedaço até o espaço; com elas, uma regra
+ * escrita sem aspas não casa e o comando cai em "requer aprovação", que
+ * no chat (sem tela) é bloqueio.
+ */
+function scriptNoComando(nome) {
+    const p = caminhoScript(nome);
+    return /\s/.test(p) ? `"${p}"` : p;
+}
+
 /** Caminho real (segue atalho/junction e nome abreviado do Windows). O Claude Code
  *  confere as regras contra o caminho REAL, então elas valem para os dois. */
 function real(p) {
@@ -81,7 +93,7 @@ function permissoes(pasta) {
         // própria, seguem as regras de Read acima. Edit/Write soltos ficam
         // presos à pasta de trabalho (a conversa) + bloqueios abaixo.
         'Edit', 'Write',
-        ...SCRIPTS.map((s) => `Bash(python ${caminhoScript(s)}:*)`)
+        ...SCRIPTS.map((s) => `Bash(python ${scriptNoComando(s)}:*)`)
     ];
     const proibidas = ['WebFetch', 'WebSearch', 'NotebookEdit', 'Bash(git:*)', 'Bash(curl:*)', 'Bash(rm:*)',
         'Bash(powershell:*)', 'Bash(pwsh:*)', 'Bash(cmd:*)', 'Bash(python -c:*)',
@@ -147,8 +159,8 @@ function comando(id, pasta, iniciada, formato) {
 
 function instrucoesDoChat(pasta) {
     const conhecimento = path.join(cfg.repositorio, 'conhecimento').replace(/\\/g, '/');
-    const montar = caminhoScript('montar.py');
-    const gerar = caminhoScript('gerar.py');
+    const montar = scriptNoComando('montar.py');
+    const gerar = scriptNoComando('gerar.py');
     return `
 VOCÊ ESTÁ NA TELA DE CHAT DO PORTAL (Gerador de ATE), não no terminal. É um
 bot usado por várias pessoas da equipe.

@@ -26,6 +26,22 @@ caso('2º tri 2026', P('o 2º tri 2026'), { ini: '2026-04', fim: '2026-06' });
 caso('3o trimestre de 2026', P('3o trimestre de 2026'), { ini: '2026-07', fim: '2026-09' });
 caso('Q2/26', P('Q2/26'), { ini: '2026-04', fim: '2026-06' });
 caso('sem período', P('oi tudo bem'), null);
+// sem o ano (casos reais do chat): vale o período mais recente que já começou;
+// "hoje" fixo em 14/12/2026
+const HOJE = new Date(2026, 11, 14);
+const PH = (t) => r.extrairPeriodo(t, HOJE);
+caso('setembro a novembro (sem ano)', PH('Trimestre de setembro a novembro'), { ini: '2026-09', fim: '2026-11' });
+caso('agosto a outubro (sem ano)', PH('cliente exemplo \nagosto a outubro'), { ini: '2026-08', fim: '2026-10' });
+caso('de agosto até outubro', PH('de agosto até outubro'), { ini: '2026-08', fim: '2026-10' });
+caso('jul-set (abreviado, sem ano)', PH('jul-set'), { ini: '2026-07', fim: '2026-09' });
+caso('outubro a dezembro em dez (em andamento)', PH('outubro a dezembro'), { ini: '2026-10', fim: '2026-12' });
+caso('nov a jan sem ano: o último que já começou', PH('novembro a janeiro'), { ini: '2025-11', fim: '2026-01' });
+caso('março a maio (acento)', PH('março a maio'), { ini: '2026-03', fim: '2026-05' });
+caso('em janeiro, "outubro a dezembro" é do ano anterior', r.extrairPeriodo('outubro a dezembro', new Date(2027, 0, 10)), { ini: '2026-10', fim: '2026-12' });
+caso('palavra que começa com mês NÃO é período', PH('quero outros dados a maioria'), null);
+caso('"mar" de "marcar" NÃO é mês', PH('marcar a reunião'), null);
+caso('3º tri sem ano', PH('3º trimestre'), { ini: '2026-07', fim: '2026-09' });
+caso('Q4 sem ano em dez (em andamento)', PH('Q4'), { ini: '2026-10', fim: '2026-12' });
 
 const F = (t) => r.extrairCampos(t);
 caso('pedido completo', F('Preciso do ATE da V2, trimestre 2026-04 a 2026-06.'), { cliente: 'V2', ini: '2026-04', fim: '2026-06' });
@@ -37,6 +53,11 @@ caso('custo "R$ 60/h"', F('a equipe custa R$ 60/h'), { custo_hora: 60 });
 caso('"40 min" de execução NÃO é tempo manual', F('otimização que reduziu o tempo de execução de 40 minutos para 4 minutos'), {});
 caso('não tenho tempo nem custo', F('tempo manual e custo/hora ainda não tenho'), { minutos_por_item: null, custo_hora: null });
 caso('competência', F('competência: Jun/26'), { competencia: 'Jun/26' });
+// casos reais do chat
+const FH = (t) => r.extrairCampos(t, HOJE);
+caso('"ATE da X de agosto a outubro": cliente sem o "de"', FH('gere o ate da acme de agosto a outubro'), { cliente: 'acme', ini: '2026-08', fim: '2026-10' });
+caso('pedido em duas linhas sem ano', FH('Quero gerar o ATE da Loja Modelo\nTrimestre de setembro a novembro'), { cliente: 'Loja Modelo', ini: '2026-09', fim: '2026-11' });
+caso('modelo sem cliente preenchido: não vira cliente ","', FH('ATE da , setembro a novembro de 2026.'), { ini: '2026-09', fim: '2026-11' });
 caso('cabeçalho', r.cabecalho({ cliente: 'V2', ini: '2026-04', fim: '2026-06', minutos_por_item: null }),
     'Cliente: V2 | Trimestre: 2026-04 a 2026-06 | Tempo manual: a confirmar');
 

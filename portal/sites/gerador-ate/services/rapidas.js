@@ -33,9 +33,25 @@ function am(ano, mes) {
     return `${ano}-${String(mes).padStart(2, '0')}`;
 }
 
+// mês escrito por extenso ou abreviado EXATO ("set", "set.", "setembro"):
+// "outros", "marcar" e "dezena" não são mês. Para o período sem ano, que não
+// tem o ano para confirmar que é data.
+const MES_ESTRITO = '(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\\.?(?![a-z])';
+
+/**
+ * Ano do fim de um período escrito sem ano: o período mais recente que já
+ * terminou ou termina neste mês (o ATE é de trimestre fechado). Em dez/2026,
+ * "setembro a novembro" é 2026; em jan/2027, "outubro a dezembro" é 2026.
+ */
+function anoDoFim(mesFim, agora) {
+    const h = agora ? new Date(agora) : new Date();
+    return mesFim <= h.getMonth() + 1 ? h.getFullYear() : h.getFullYear() - 1;
+}
+
 // ------------------------------------------------------------- trimestre
-/** {ini, fim} em AAAA-MM, ou null. Aceita os jeitos comuns de escrever. */
-function extrairPeriodo(texto) {
+/** {ini, fim} em AAAA-MM, ou null. Aceita os jeitos comuns de escrever.
+ *  `agora` só para teste (o ano de um período escrito sem ano sai dele). */
+function extrairPeriodo(texto, agora) {
     const t = semAcento(texto).toLowerCase();
     let m;
 
@@ -63,18 +79,36 @@ function extrairPeriodo(texto) {
         const q = parseInt(m[1], 10), a = ano4(m[2]);
         return { ini: am(a, q * 3 - 2), fim: am(a, q * 3) };
     }
+
+    // SEM ANO: setembro a novembro | de agosto até outubro | jul-set
+    const reSem = new RegExp(`\\b${MES_ESTRITO}\\s*(?:a|ate|-|–|—|\\/)\\s*${MES_ESTRITO}`);
+    m = t.match(reSem);
+    if (m) {
+        const mi = MESES[m[1].slice(0, 3)], mf = MESES[m[2].slice(0, 3)];
+        const af = anoDoFim(mf, agora);
+        return { ini: am(mi > mf ? af - 1 : af, mi), fim: am(af, mf) };
+    }
+
+    // SEM ANO: 3º tri | 3o trimestre | Q4
+    m = t.match(/\b([1-4])\s*(?:º|o|°)\s*tri(?:mestre)?\b/) || t.match(/\b([1-4])\s*tri(?:mestre)?\b/) || t.match(/\bq([1-4])\b/);
+    if (m) {
+        const q = parseInt(m[1], 10), a = anoDoFim(q * 3, agora);
+        return { ini: am(a, q * 3 - 2), fim: am(a, q * 3) };
+    }
     return null;
 }
 
 // ---------------------------------------------------------------- campos
-const PARADA_CLIENTE = '(?=\\s*[,.;:!?\\n]|\\s+(?:trimestre|tri\\b|referente|competencia|robo|de\\s+\\d|do\\s+\\d|no\\s+\\d|para|q[1-4]\\b|[1-4]\\s*(?:º|o|°)?\\s*tri|\\d{1,4}[-/]|' + NOME_MES + ')|$)';
+const PARADA_CLIENTE = '(?=\\s*[,.;:!?\\n]|\\s+(?:trimestre|tri\\b|referente|competencia|robo|de\\s+\\d|do\\s+\\d|no\\s+\\d|para|q[1-4]\\b|[1-4]\\s*(?:º|o|°)?\\s*tri|\\d{1,4}[-/]|(?:de|em|entre)\\s+' + NOME_MES + '|' + NOME_MES + ')|$)';
 
 function extrairCliente(texto) {
     const t = semAcento(texto);
     const pads = [
-        new RegExp('\\bcliente\\s*[:=-]\\s*(.+?)' + PARADA_CLIENTE, 'i'),
-        new RegExp('\\bATE\\s+(?:da|do|de|das|dos|para\\s+[oa])\\s+(.+?)' + PARADA_CLIENTE, 'i'),
-        new RegExp('\\bATE\\s*[-–—:]\\s*(.+?)' + PARADA_CLIENTE, 'i')
+        // o nome começa com letra ou número: "ATE da , setembro…" (modelo
+        // sem o cliente preenchido) não vira cliente ","
+        new RegExp('\\bcliente\\s*[:=-]\\s*([A-Za-z0-9].*?)' + PARADA_CLIENTE, 'i'),
+        new RegExp('\\bATE\\s+(?:da|do|de|das|dos|para\\s+[oa])\\s+([A-Za-z0-9].*?)' + PARADA_CLIENTE, 'i'),
+        new RegExp('\\bATE\\s*[-–—:]\\s*([A-Za-z0-9].*?)' + PARADA_CLIENTE, 'i')
     ];
     for (const re of pads) {
         const m = t.match(re);
@@ -93,14 +127,14 @@ function numero(s) {
     return parseFloat(String(s).replace(/\./g, '').replace(',', '.'));
 }
 
-function extrairCampos(texto) {
+function extrairCampos(texto, agora) {
     const t = semAcento(texto).toLowerCase();
     const campos = {};
 
     const cliente = extrairCliente(texto);
     if (cliente) campos.cliente = cliente;
 
-    const periodo = extrairPeriodo(texto);
+    const periodo = extrairPeriodo(texto, agora);
     if (periodo && periodo.ini <= periodo.fim) Object.assign(campos, periodo);
 
     let m = String(texto).match(/\brob[oô]\s*[:=-]?\s*([A-Z]{2,4}\d{2,3}|\d{1,4}(?:,\d{1,4})*)\b/i)
