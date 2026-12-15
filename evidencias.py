@@ -366,13 +366,17 @@ def redigir(ev):
 
 def relatorio(ev, textos):
     print("chamados do robô no trimestre: %d" % len(ev["chamados"]))
+    if ev.get("sem_codigo"):
+        print("  (robô sem código no Oráculo: o GLPI separa os chamados pelo código "
+              "no nó, então os dele não dá para listar — os do cliente estão no slide 4)")
     for c in ev["chamados"]:
         print("  #%s %s  [%s]  %s" % (c["id"], c["abertura"], c["grupo"], c["titulo"][:70]))
         if c["solucao"]:
             print("      solução: %s" % c["solucao"][:140])
     if ev["commits"] is None:
-        print("commits: não deu para ler (%s); último commit pelo vault: %s"
-              % (ev["origem_commits"], ev.get("ultimo_commit") or "?"))
+        print("commits: não deu para ler (%s)%s"
+              % (ev["origem_commits"], "; último commit: %s" % ev["ultimo_commit"]
+                 if ev.get("ultimo_commit") else ""))
     else:
         print("commits no trimestre: %d  (%s)" % (len(ev["commits"]), ev["origem_commits"]))
         for d, s in ev["commits"][:8]:
@@ -394,6 +398,8 @@ def coletar(chamados_robo, codigos, ini, fim, nota, raizes, tabelas,
     chamados_robo já vem do montar.py (chamados_do_robo, na sessão dele)."""
     ev = OrderedDict()
     ev["chamados"] = chamados_robo or []
+    # sem código, o GLPI não tem como achar o nó do robô: não é "zero chamados"
+    ev["sem_codigo"] = not codigos
     repos = (nota or {}).get("repositorios") or (nota or {}).get("repositorio", "")
     ev["commits"], ev["origem_commits"] = commits_do_robo(repos, ini, fim)
     uc = (nota or {}).get("ultimo_commit")

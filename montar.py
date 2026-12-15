@@ -302,8 +302,10 @@ def _codigo_do_projeto(p):
 def robos_do_oraculo(cliente, no_chat):
     """(cliente, robôs) do Oráculo, para cliente que não está na planilha.
     Mesmo formato da planilha; a tabela de execução é a yank_<número> sem
-    sufixo (as _regra, _credencial... são auxiliares). Robô sem tabela no
-    Oráculo não tem como contar execução: fica de fora e é avisado.
+    sufixo (as _regra, _credencial... são auxiliares). TODOS os robôs do
+    cliente entram: sem tabela (sem_tabela), só com GLPI, Oráculo e git — não
+    há execução para contar; sem código, o rótulo é o nome do projeto e o
+    GLPI não tem como separar os chamados dele (o relatório diz isso).
     Devolve None se o Oráculo também não conhece o cliente."""
     import oraculo
     try:
@@ -324,7 +326,7 @@ def robos_do_oraculo(cliente, no_chat):
         sys.exit("o nome %r casa com %d clientes do Oráculo. Escreva o nome "
                  "completo." % (cliente, len(achados)))
     nome = nomes[achados[0]]
-    robos, sem_tabela = [], []
+    robos, sem_tabela, fora = [], [], []
     for p in projetos:
         if p["cliente"] != nome:
             continue
@@ -332,11 +334,14 @@ def robos_do_oraculo(cliente, no_chat):
         codigo = _codigo_do_projeto(p)
         if not execucao:
             sem_tabela.append(codigo or p["nome"])
-            continue
+        if not codigo:
+            fora.append(p["nome"])
         robos.append({
+            "sem_tabela": not execucao,
+            "rotulo": codigo or re.split(r"\s+[—–-]\s+|\s*\(", p["nome"])[0][:30],
             "codigo": codigo,
             "descricao": p["nome"],
-            "obs": "",
+            "obs": "" if codigo else p["nome"],   # sem código: --robo <parte do nome>
             "somavel": False,
             "quebra": "",
             "tabelas": execucao,
@@ -345,11 +350,14 @@ def robos_do_oraculo(cliente, no_chat):
         })
     print("o cliente não está na planilha: robôs pelo Oráculo (%s)." % nome)
     if sem_tabela:
-        print("ATENÇÃO: sem tabela de execução no Oráculo, fora do ATE: %s.\n"
-              "         Para entrarem, ponha a tabela na planilha ou no Oráculo."
-              % ", ".join(sem_tabela))
+        print("ATENÇÃO: sem tabela de execução no Oráculo: %s. Entra(m) só com\n"
+              "         GLPI e git, sem números de execução (para tê-los, ponha a\n"
+              "         tabela na planilha ou no Oráculo)." % ", ".join(sem_tabela))
+    if fora:
+        print("ATENÇÃO: sem código no Oráculo: %s. Entra(m) pelo nome; o GLPI\n"
+              "         só separa chamados pelo código do robô no nó." % ", ".join(fora))
     if not robos:
-        sys.exit("nenhum robô desse cliente tem tabela de execução no Oráculo.")
+        sys.exit("nenhum robô desse cliente tem tabela ou código no Oráculo.")
     return nome, robos
 
 
@@ -396,6 +404,8 @@ def etiqueta_do_robo(robo):
     quebra não tem código nenhum."""
     if robo["codigo"]:
         return robo["codigo"]
+    if robo.get("rotulo"):            # robô do Oráculo sem código: o nome
+        return robo["rotulo"]
     return str(robo["linhas"][0])
 
 
@@ -988,6 +998,11 @@ def main_varios(cliente, robos, ini, fim, meses, competencia, saida, sem_banco):
             print("=" * 68)
             print("EXECUÇÕES (banco) — %s" % d["codigo"])
             print("=" * 68)
+            if d["robo"].get("sem_tabela"):
+                print("sem tabela de execução no Oráculo: fora dos números de "
+                      "execução e de valor; entra com GLPI e git.")
+                d.update(pct=None, soma={}, baldes={}, por_mes=None)
+                continue
             # a quebra própria do robô não entra: aqui o gráfico é por robô
             _, d["pct"], d["soma"], d["baldes"], d["por_mes"] = dados_execucoes(
                 d["robo"]["tabelas"], ini, fim, None, d["codigo"])
@@ -1041,7 +1056,8 @@ def main_varios(cliente, robos, ini, fim, meses, competencia, saida, sem_banco):
                          key=lambda x: -x[1])[:2]
             ev = evidencias.coletar(d["chamados"], grupos[dados.index(d)], ini, fim,
                                     nota, [], d["robo"]["tabelas"],
-                                    sum(soma.values()), externo, exc, fal)
+                                    None if d["robo"].get("sem_tabela") else sum(soma.values()),
+                                    externo, exc, fal)
             d["textos"] = evidencias.redigir(ev)
             evidencias.relatorio(ev, d["textos"])
 
@@ -1080,24 +1096,34 @@ def main_varios(cliente, robos, ini, fim, meses, competencia, saida, sem_banco):
                            " (sem objetivo no Oráculo: %s)" % ", ".join(faltam)))
 
     # gráfico: uma barra por robô, uma série por mês (formato quebrado)
+    # robô sem tabela não tem execução: fora do gráfico, da assertividade e
+    # do valor (zero ali pareceria resultado)
+    com_tabela = [d for d in dados if not d["robo"].get("sem_tabela")]
     chaves = None
-    for d in dados:
+    for d in com_tabela:
         if d["por_mes"]:
             chaves = list(d["por_mes"].keys())
             break
     if chaves:
         params["grafico_execucoes"] = OrderedDict([
             ("titulo", "Execuções por robô - %s" % ", ".join(meses)),
-            ("categorias", codigos),
+            ("categorias", [d["codigo"] for d in com_tabela]),
             ("series", [OrderedDict([
                 ("nome", MESES_NOME[m - 1]),
                 ("valores", [sum((d["por_mes"] or {}).get((a, m), {}).values())
-                             for d in dados])]) for (a, m) in chaves]),
+                             for d in com_tabela])]) for (a, m) in chaves]),
         ])
     else:
+        # zerado porque nenhum robô tem tabela não é resultado: REVISAR
         params["grafico_execucoes"] = OrderedDict([
-            ("titulo", "Execuções - %s" % ", ".join(meses)),
+            ("titulo", (REVISAR + "nenhum robô com tabela de execução: tire este slide "
+                        "ou traga a tabela. " if not com_tabela else "")
+             + "Execuções - %s" % ", ".join(meses)),
             ("meses", meses), ("execucoes", [0] * len(meses))])
+    if com_tabela and len(com_tabela) < len(dados):
+        print("\nno gráfico de execuções só entram %s; sem tabela: %s."
+              % (", ".join(d["codigo"] for d in com_tabela),
+                 ", ".join(d["codigo"] for d in dados if d not in com_tabela)))
     # assertividade do conjunto pela mesma régua: (total - falhas) / total
     total = sum(sum(d["soma"].values()) for d in dados)
     falhas = sum(n for d in dados for st, n in d["soma"].items()
@@ -1107,14 +1133,14 @@ def main_varios(cliente, robos, ini, fim, meses, competencia, saida, sem_banco):
     params["grafico_execucoes"]["assertividade_por_robo"] = [
         OrderedDict([("robo", d["codigo"]),
                      ("percentual", round(d["pct"], 2) if d["pct"] is not None else None)])
-        for d in dados]
+        for d in com_tabela]
     params["grafico_sla"] = bloco_sla or OrderedDict([
         ("meses", meses), ("chamados", [0] * len(meses)),
         ("dentro_do_sla", [0] * len(meses))])
 
     # valor: cada robô com o próprio tempo manual; o total é a soma das horas
     por_robo, entregas, estimados, origens_v = [], [], [], []
-    for d in dados:
+    for d in com_tabela:
         v = d["valor"]
         itens, mins, custo = v["itens_entregues"], v["minutos_por_item"], v["custo_hora"]
         horas = itens * mins / 60.0 if itens and mins else (0.0 if not itens else None)
@@ -1300,7 +1326,8 @@ def main():
     print("linha%s:  %s" % ("s" if len(robo["linhas"]) > 1 else " ",
                             ", ".join(str(n) for n in robo["linhas"])))
     print("tabela%s: %s" % ("s" if len(robo["tabelas"]) > 1 else " ",
-                            ", ".join(robo["tabelas"])))
+                            ", ".join(robo["tabelas"]) or
+                            "nenhuma no Oráculo — só GLPI e git, sem execuções"))
     print("quebra:  %s" % (robo["quebra"] or "não"))
     if robo["obs"]:
         print("OBS:     %s" % robo["obs"])
@@ -1347,13 +1374,22 @@ def main():
     soma, baldes, disp, pistas, por_mes = {}, {}, None, None, None
     robo_chamados = []
     codigos = [robo["codigo"]] if robo["codigo"] else []
-    if not sem_banco:
+    sem_tabela = bool(robo.get("sem_tabela"))
+    if not sem_banco and sem_tabela:
         print()
         print("=" * 68)
         print("EXECUÇÕES (banco)")
         print("=" * 68)
-        bloco_exec, pct, soma, baldes, por_mes = dados_execucoes(
-            robo["tabelas"], ini, fim, robo["quebra"], etiqueta_do_robo(robo))
+        print("robô sem tabela de execução no Oráculo: sem números de execução.\n"
+              "O slide de execuções fica com REVISAR — tire-o ou traga a tabela.")
+    if not sem_banco:
+        if not sem_tabela:
+            print()
+            print("=" * 68)
+            print("EXECUÇÕES (banco)")
+            print("=" * 68)
+            bloco_exec, pct, soma, baldes, por_mes = dados_execucoes(
+                robo["tabelas"], ini, fim, robo["quebra"], etiqueta_do_robo(robo))
         print()
         print("=" * 68)
         print("CHAMADOS (GLPI, com --tudo)")
@@ -1396,7 +1432,8 @@ def main():
                             key=lambda x: -x[1])[:2]
         ev = evidencias.coletar(robo_chamados, codigos, ini, fim, nota_robo,
                                 [], robo["tabelas"],
-                                sum(soma.values()), externo, excecoes_top, falhas_top)
+                                None if sem_tabela else sum(soma.values()),
+                                externo, excecoes_top, falhas_top)
         textos = evidencias.redigir(ev)
         evidencias.relatorio(ev, textos)
 
@@ -1406,7 +1443,8 @@ def main():
     params["escopo"] = ((REVISAR + "condensar para ~200 caracteres. ") + curto
                         if curto else REVISAR + "objetivo do robô: não achei no Oráculo")
     params["grafico_execucoes"] = bloco_exec or OrderedDict([
-        ("titulo", "Execuções - %s" % ", ".join(meses)),
+        ("titulo", (REVISAR + "robô sem tabela de execução: tire este slide ou traga a tabela. "
+                    if sem_tabela else "") + "Execuções - %s" % ", ".join(meses)),
         ("meses", meses),
         ("execucoes", [0] * len(meses)),
     ])
