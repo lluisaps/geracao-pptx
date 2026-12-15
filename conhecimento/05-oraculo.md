@@ -55,14 +55,40 @@ escopo** à gestora.
 
 ## Oportunidades no segmento
 
-1. pega os `SEG_PROJETO` do robô (ex.: `Dados/ETL`);
+O assunto sozinho ("Emissão de certificados/documentos") é genérico demais
+para a diretoria: que certificado? muda o quê? já existe? serve para nós?
+Por isso o `oraculo.detalhar_oportunidades` leva o detalhe junto:
+
+1. pega os `SEG_PROJETO` do robô (ex.: `Fiscal`);
 2. junta os projetos de **outros clientes** com algum `SEG_PROJETO` igual;
 3. as `FEATURE` desses projetos que este cliente ainda não tem são os assuntos;
-4. conta em quantos clientes cada assunto roda; os 6 primeiros vão ao slide.
+4. para cada assunto: **o que os robôs fazem** (o `objetivo` deles, limpo),
+   os **sistemas** que usam, **quais desses o cliente já usa**, em quantos
+   clientes e robôs roda, e os **robôs do próprio cliente** com sistema em
+   comum (pode já fazer parte do fluxo);
+5. os 4 com mais clientes vão ao slide, com `REVISAR`.
 
-Sai só o assunto e a contagem. **Nome de outro cliente nunca vai para o
-slide** — e a coluna `industria` não é usada porque às vezes traz nome.
-Reescreva o assunto como oportunidade (ver 08) e diga o que tirou.
+O `montar.py` imprime isso no bloco **SEGMENTO (Oráculo)**. **Compare antes
+de sugerir**: cada item do slide responde, em linguagem de diretoria,
+
+- **o quê exatamente** — o documento, a operação e o sistema de mercado
+  ("Certificado Sanitário Internacional emitido no SigSif/MAPA", não
+  "emissão de certificados");
+- **como muda o fluxo** — o que a equipe deixa de fazer à mão e o que passa a
+  só conferir, dito pelo `objetivo` (nada além dele);
+- **onde já roda** — "em operação em N clientes do segmento";
+- **para quem serve** — a condição de encaixe ("para quem exporta produto de
+  origem animal"). Se o cliente **não** se encaixa (outro ramo, outro
+  sistema, já tem um robô que faz o mesmo), o item **sai** — e você diz à
+  gestora o que tirou e por quê.
+
+Limpeza (feita pelo script, confira mesmo assim): sai nome de cliente —
+inteiro, a palavra distintiva e dentro de nome de sistema ("AcmeNet" para o cliente Acme),
+inclusive com 1/l trocados —, cliente final, código de robô, volume
+("~N consultas/dia", "(N lojas)") e assunto comercial (fornecedor anterior,
+mensalidade). No slide, sistema só de mercado (SAP, TOTVS, SigSif); sistema
+próprio de um cliente nunca. A coluna `industria` não é usada porque às vezes
+traz nome.
 
 ## Contexto da mão de obra
 

@@ -99,16 +99,104 @@ def projetos_do_robo(projetos, cliente, codigo=None, tabelas=()):
     return achados
 
 
-def oportunidades(projetos, proprio, limite=6):
-    """FEATUREs que outros clientes do MESMO SEG_PROJETO têm e este cliente
-    não tem. Sai só o assunto e em quantos clientes roda: nome de cliente
-    nunca (a 'industria' do Oráculo às vezes traz nome, por isso não é usada)."""
+# ------------------------------------------------ oportunidades detalhadas
+#
+# O assunto sozinho ("Emissão de certificados/documentos") é genérico demais
+# para a diretoria do cliente. O detalhe vem do `objetivo` dos robôs de OUTROS
+# clientes — limpo antes de sair daqui: nome de cliente, cliente final, código
+# de robô, volume e sistema próprio de um cliente só NUNCA saem.
+
+# sistemas que não dizem nada do fluxo (a Yank usa em todo robô)
+SISTEMAS_GENERICOS = {normalizar(s) for s in (
+    "Painel Yank", "Portal Yank", "E-mail", "Planilha", "Planilhas", "Planilha (Excel)",
+    "Pasta compartilhada", "Banco de Dados", "Word", "Excel", "Painel/BI", "SharePoint",
+    "Google Drive", "OneDrive", "ILovePDF", "Quebra de captcha")}
+
+
+def _base_sistema(s):
+    """'DataVale (ERP)' -> 'DataVale'; 'SigSif (MAPA)' -> 'SigSif'."""
+    return re.sub(r"\s*\(.*?\)\s*", " ", s or "").strip()
+
+
+def _clientes_por_sistema(projetos):
+    cont = {}
+    for p in projetos:
+        for s in p["SISTEMA"]:
+            cont.setdefault(normalizar(_base_sistema(s)), set()).add(p["cliente_id"])
+    return cont
+
+
+# palavras de nome de cliente que são comuns demais para mascarar sozinhas
+PALAVRAS_COMUNS = {normalizar(w) for w in (
+    "grupo", "rede", "agencia", "um", "brasil", "santa", "rio", "master", "lote", "one", "sao",
+    "da", "de", "do", "dos", "das", "e", "and", "corporation", "consulting", "imoveis",
+    "farmaceutica", "academias", "navegacao", "incorporadora", "leiloes", "engineering", "organicos",
+    "frigorifico", "agro")}
+
+
+def _mascaras_de_cliente(nomes):
+    """Regex dos nomes de cliente: o nome inteiro e a 1ª palavra distintiva
+    também como COMEÇO de palavra ("Acme" pega "AcmeNet"). Sensível a
+    maiúscula na palavra solta, para não pegar palavra comum."""
+    inteiros, palavras = set(), set()
+    for n in nomes:
+        n = (n or "").strip()
+        if len(n) >= 3:
+            inteiros.add(n)
+        for w in re.split(r"[\s/&]+", n):
+            if len(w) >= 4 and normalizar(w) not in PALAVRAS_COMUNS and w[:1].isupper():
+                palavras.add(w)
+    def parecido(w):
+        # "Acmel" também como "Acme1": l/1, o/0, i/1 trocados de propósito ou por engano
+        troca = {"l": "[l1]", "o": "[o0]", "i": "[i1]", "L": "[L1]", "O": "[O0]", "I": "[I1]"}
+        return "".join(troca.get(c, re.escape(c)) for c in w)
+    regs = [re.compile(r"(?i)(?<!\w)" + re.escape(n) + r"(?!\w)") for n in sorted(inteiros, key=len, reverse=True)]
+    regs += [re.compile(r"(?<!\w)" + parecido(w) + r"\w*") for w in sorted(palavras, key=len, reverse=True)]
+    return regs
+
+
+def limpar_objetivo(texto, mascaras):
+    """Texto do objetivo sem nada que identifique outro cliente."""
+    t = " ".join((texto or "").split())
+    # parênteses de bastidor ("(EF compartilhada com o …)")
+    t = re.sub(r"(?i)\s*\([^)]*\b(compartilhad|EF\b|idem)[^)]*\)", "", t)
+    # frases de volume e de bastidor
+    t = re.sub(r"(?i)[^.]*\b(volumetria|volume de|execu[cç][aã]o di[aá]ria|EF compartilhada)\b[^.]*\.?", "", t)
+    # volume solto ("~N consultas/dia") e assunto comercial de outro cliente
+    t = re.sub(r"\s*[—-]?\s*~?\d[\d.,]*\s*\w+\s*/\s*(?:dia|m[eê]s|semana|hora|ano)\b", "", t)
+    t = re.sub(r"(?i)[^.]*\b(fornecedor anterior|mensalidade|contrato|cobrava|cobran[cç]a por)\b[^.]*\.?", "", t)
+    # parênteses com número ("~43 hotéis", "4 regras") e códigos de robô
+    t = re.sub(r"\s*\([^)]*\d[^)]*\)", "", t)
+    t = re.sub(r"(?i)\bfase\s+\d+(?:\s+e\s+fase\s+\d+)?\.?", "", t)
+    t = re.sub(r"\b[A-Z]{2,4}\d{2,3}\b", "", t)
+    # cliente final e rede/grupo nomeados
+    t = re.sub(r"(?i)\bcliente\s+final\s*:?\s*[^,.;]+", "o cliente final", t)
+    t = re.sub(r"\b(?:para|da|de|do|na|no)\s+(?:a\s+|o\s+)?(?:rede|grupo)\s+(?:[A-ZÀ-Ú][\w&-]*\s?)+",
+               "para o cliente ", t)
+    # nomes de cliente do Oráculo, também dentro de nome de sistema ("AcmeNet")
+    for r in mascaras:
+        t = r.sub("[cliente]", t)
+    t = re.sub(r"\s+([,.;:])", r"\1", re.sub(r"\s{2,}", " ", t)).strip(" ,;:-")
+    return t
+
+
+def detalhar_oportunidades(projetos, proprio, limite=4):
+    """Para cada assunto que outros clientes do MESMO SEG_PROJETO têm e este
+    cliente não tem: o que os robôs fazem (objetivo limpo), os sistemas de
+    mercado que usam, quais deles o cliente já usa, em quantos clientes e
+    robôs roda — e os robôs do PRÓPRIO cliente que já fazem algo parecido.
+
+    É a matéria-prima para quem escreve o slide 8 comparar ANTES de sugerir."""
     areas = {normalizar(s) for s in proprio["SEG_PROJETO"]}
     if not areas:
         return None, "o projeto não tem SEG_PROJETO no Oráculo"
     meus = [p for p in projetos if p["cliente_id"] == proprio["cliente_id"]]
     ja_tem = {normalizar(f) for p in meus for f in p["FEATURE"]}
-    por_assunto = OrderedDict()
+    meus_sistemas = {normalizar(_base_sistema(s)) for p in meus for s in p["SISTEMA"]} - SISTEMAS_GENERICOS
+    por_sistema = _clientes_por_sistema(projetos)
+    mascaras = _mascaras_de_cliente({p["cliente"] for p in projetos if p["cliente"]})
+
+    grupos = OrderedDict()
     for p in projetos:
         if p["cliente_id"] == proprio["cliente_id"]:
             continue
@@ -116,12 +204,75 @@ def oportunidades(projetos, proprio, limite=6):
             continue
         for f in p["FEATURE"]:
             if normalizar(f) not in ja_tem:
-                por_assunto.setdefault(f, set()).add(p["cliente_id"])
-    ranking = sorted(por_assunto.items(), key=lambda x: (-len(x[1]), x[0]))
-    itens = ["**%s** — em operação em %d cliente%s do segmento"
-             % (a, len(c), "s" if len(c) > 1 else "") for a, c in ranking[:limite]]
-    return itens, ("segmento %s, %d assunto(s) em outros clientes"
-                   % (" | ".join(proprio["SEG_PROJETO"]), len(ranking)))
+                grupos.setdefault(f, []).append(p)
+
+    detalhes = []
+    for assunto, robos in grupos.items():
+        clientes = {r["cliente_id"] for r in robos}
+        sist = OrderedDict()
+        for r in robos:
+            for s in r["SISTEMA"]:
+                b = _base_sistema(s)
+                k = normalizar(b)
+                if k in SISTEMAS_GENERICOS or any(m.search(b) for m in mascaras):
+                    continue
+                nome, n = sist.get(k, (b, 0))          # SigSif = SIGSIF
+                sist[k] = (nome, n + 1)
+        sistemas = [v[0] for v in sorted(sist.values(), key=lambda x: -x[1])]
+        descricoes = []
+        # a descrição que se sustenta sozinha ("Mesmo fluxo de…" não) e diz o
+        # bastante: a de tamanho mais perto de ~180 caracteres vem primeiro
+        for d in sorted((limpar_objetivo(r["objetivo"], mascaras) for r in robos),
+                        key=lambda d: (bool(re.match(r"(?i)(mesmo|idem|igual)\b", d)), abs(len(d) - 180))):
+            if d and d not in descricoes:
+                descricoes.append(d)
+        # robôs do próprio cliente com sistema de mercado em comum: pode já
+        # fazer parte do fluxo (ou ser a porta de entrada)
+        alvo = {normalizar(s) for s in sistemas}
+        parecidos = [OrderedDict([("robo", m["codigo"] or m["nome"]),
+                                  ("objetivo", " ".join((m["objetivo"] or "").split())[:220])])
+                     for m in meus if alvo & {normalizar(_base_sistema(s)) for s in m["SISTEMA"]}]
+        detalhes.append(OrderedDict([
+            ("assunto", assunto),
+            ("clientes", len(clientes)),
+            ("robos", len(robos)),
+            ("sistemas", sistemas[:6]),
+            ("em_comum", [s for s in sistemas if normalizar(s) in meus_sistemas]),
+            ("descricoes", descricoes[:3]),
+            ("parecidos_no_cliente", parecidos),
+        ]))
+    detalhes.sort(key=lambda d: (-d["clientes"], -len(d["em_comum"]), d["assunto"]))
+    origem = "segmento %s, %d assunto(s) em outros clientes" % (" | ".join(proprio["SEG_PROJETO"]), len(detalhes))
+    return detalhes[:limite], origem
+
+
+def item_do_slide(d):
+    """Rascunho do item do slide 8 — sai com REVISAR: quem gera o ATE
+    reescreve respondendo o quê, como muda o fluxo, onde já roda e para quem
+    serve (ver conhecimento/05-oraculo.md)."""
+    desc = d["descricoes"][0] if d["descricoes"] else "sem descrição no Oráculo"
+    if len(desc) > 230:
+        desc = desc[:227].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+    elif not desc.endswith("."):
+        desc += "."
+    return "**%s**: %s Em operação em %d cliente%s do segmento." % (
+        d["assunto"], desc, d["clientes"], "s" if d["clientes"] > 1 else "")
+
+
+def relatorio_oportunidades(detalhes):
+    """O bloco que quem gera o ATE lê antes de escrever o slide 8."""
+    if not detalhes:
+        return
+    for i, d in enumerate(detalhes, 1):
+        print("  %d. %s  — %d cliente(s), %d robô(s)" % (i, d["assunto"], d["clientes"], d["robos"]))
+        print("     sistemas:      %s" % (", ".join(d["sistemas"]) or "—"))
+        print("     o cliente já usa: %s" % (", ".join(d["em_comum"]) or "nenhum desses"))
+        for x in d["descricoes"]:
+            print("     o que fazem:   %s" % x)
+        for p in d["parecidos_no_cliente"]:
+            print("     JÁ PARECIDO NO CLIENTE: %s — %s" % (p["robo"], p["objetivo"]))
+    print("  -> Escreva cada item respondendo: o quê exatamente, como muda o fluxo,")
+    print("     onde já roda e para quem serve. Tire o que não se encaixa no cliente.")
 
 
 def contexto_mao_de_obra(p):
@@ -149,7 +300,6 @@ if __name__ == "__main__":
         print("  tabelas:   %s" % ", ".join(p["tabelas"]))
         for k in ("SISTEMA", "FEATURE", "SEG_PROJETO"):
             print("  %-10s %s" % (k.lower() + ":", " | ".join(p[k])))
-        itens, origem = oportunidades(todos, p)
+        det, origem = detalhar_oportunidades(todos, p)
         print("  oportunidades (%s):" % origem)
-        for i in itens or []:
-            print("    - %s" % i.replace("**", ""))
+        relatorio_oportunidades(det)

@@ -112,8 +112,10 @@ correção ([11](11-evidencias-do-trimestre.md)). Sem registro, o texto diz isso
 ### 8 · Próximas Evoluções e Oportunidades
 - esquerda: **Próximas evoluções** — propostas a partir das falhas do robô e
   das exceções mais frequentes ([11](11-evidencias-do-trimestre.md));
-- direita: **Oportunidades no segmento** — do Oráculo (ver 05), reescritas como
-  oportunidade, sem nome de cliente. Tire o que não fizer sentido e diga o quê.
+- direita: **Oportunidades no segmento** — do Oráculo (ver 05), até 4, cada
+  uma dizendo o quê exatamente, como muda o fluxo, onde já roda e para quem
+  serve; sem nome de cliente. Compare com o que o cliente já tem antes de
+  sugerir; tire o que não se encaixa e diga o quê.
 
 ### 9 · Encerramento
 Fixo.

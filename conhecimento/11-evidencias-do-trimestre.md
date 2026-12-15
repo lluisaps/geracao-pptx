@@ -54,8 +54,9 @@ rotina.
 - **Não pergunta** os textos dos slides 6 a 8. Se a gestora quiser
   acrescentar algo que não está em registro (uma reunião, uma entrega fora do
   GLPI), ela fala e o item entra — dito por ela.
-- Oportunidade do segmento: o assunto e a contagem do Oráculo; **não acrescente
-  descrição** do que a automação faz se o Oráculo não disser.
+- Oportunidade do segmento: o detalhe do bloco SEGMENTO (o `objetivo` limpo dos
+  robôs de outros clientes); **não acrescente** o que o Oráculo não disser e
+  compare com o cliente antes de sugerir ([05](05-oraculo.md)).
 
 ## Limites conhecidos
 

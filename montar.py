@@ -973,20 +973,21 @@ def main_varios(cliente, robos, ini, fim, meses, competencia, saida, sem_banco):
     print("=" * 68)
     print("SEGMENTO (Oráculo)")
     print("=" * 68)
-    segmento, origens = [], []
+    # detalhado: o que os robôs de outros clientes fazem, sistemas, e o que
+    # o cliente já tem — para comparar ANTES de sugerir (ver 05-oraculo.md)
+    detalhes, origens = [], []
     for d in dados:
         if not d["proj"]:
             continue
-        itens, origem = oraculo.oportunidades(todos_oraculo, d["proj"])
+        det, origem = oraculo.detalhar_oportunidades(todos_oraculo, d["proj"])
         origens.append("%s: %s" % (d["codigo"], origem))
-        for i in itens or []:
-            assunto = i.split("**")[1] if i.count("**") >= 2 else i
-            if assunto not in [s.split("**")[1] for s in segmento]:
-                segmento.append(i)
-    segmento = segmento[:6]
+        for x in det or []:
+            if x["assunto"] not in [y["assunto"] for y in detalhes]:
+                detalhes.append(x)
+    detalhes = sorted(detalhes, key=lambda x: -x["clientes"])[:4]
     print("origem:  %s" % "; ".join(origens or ["nenhum robô achado no Oráculo"]))
-    for item in segmento:
-        print("  - %s" % item.replace("**", ""))
+    oraculo.relatorio_oportunidades(detalhes)
+    segmento = [REVISAR + oraculo.item_do_slide(x) for x in detalhes]
 
     # ------------------------------------------------ params do conjunto
     codigos = [d["codigo"] for d in dados]
@@ -1287,12 +1288,14 @@ def main():
     print("SEGMENTO (Oráculo)")
     print("=" * 68)
     if proj:
-        segmento, origem_seg = oraculo.oportunidades(todos_oraculo, proj)
+        detalhes, origem_seg = oraculo.detalhar_oportunidades(todos_oraculo, proj)
     else:
-        segmento, origem_seg = None, "robô não achado no Oráculo"
+        detalhes, origem_seg = None, "robô não achado no Oráculo"
     print("origem:  %s" % origem_seg)
-    for item in segmento or []:
-        print("  - %s" % item.replace("**", ""))
+    # detalhado: o que os robôs de outros clientes fazem, sistemas, e o que
+    # o cliente já tem — para comparar ANTES de sugerir (ver 05-oraculo.md)
+    oraculo.relatorio_oportunidades(detalhes)
+    segmento = [REVISAR + oraculo.item_do_slide(x) for x in detalhes] if detalhes else None
 
     textos = None
     if not sem_banco:

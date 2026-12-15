@@ -38,16 +38,18 @@ maiores causas de chamado: instabilidade de portal, queda da VPN…".
 
 ## Oportunidades (slide 8)
 
-Reescreva o assunto (FEATURE do Oráculo) como oportunidade para este cliente:
+Cada item diz **o quê exatamente**, **como muda o fluxo**, **onde já roda**
+e **para quem serve** — tudo tirado do bloco SEGMENTO do montar (o
+`objetivo` dos robôs de outros clientes, já limpo). Até 4 itens, 2 a 3
+linhas cada.
 
-| Oráculo | Slide |
+| Genérico (não use) | Detalhado |
 |---|---|
-| `Atendimento - NPS` | **NPS**: coleta e consolidação automática das notas de recomendação. |
-| `Atendimento - pesquisa de satisfação` | **Pesquisa de satisfação** automatizada com os clientes atendidos. |
+| **Emissão de certificados/documentos** — em operação em 6 clientes | **Certificado Sanitário Internacional (MAPA)**: o robô lê a nota fiscal e o ERP, emite a DCPOA e o certificado no SigSif e preenche os anexos; a equipe só confere. Em operação em 6 clientes do segmento, para quem exporta produto de origem animal. |
+| **Emissão de NF/OV** — em operação em 7 clientes | **Faturamento automático no ERP**: o robô lê os pedidos e emite e valida a NF de saída no TOTVS, SAP ou Sênior. Em operação em 7 clientes do segmento. |
 
-Não acrescente **o que a automação faz** se o Oráculo não disser: o
-assunto e a contagem bastam ("**Fechamento de carga** automatizado, já em
-operação em outro cliente do segmento").
+Não acrescente o que o `objetivo` não diz. Item que não se encaixa no
+cliente sai (ver [05](05-oraculo.md)).
 
 ## Tamanhos que cabem
 

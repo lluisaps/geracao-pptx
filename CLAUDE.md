@@ -46,8 +46,11 @@ vence qualquer divergência — diga qual foi.
   com a conta (padrão em
   [02-valor-gerado.md](conhecimento/02-valor-gerado.md)). Mês zerado em
   gráfico é alerta, não resultado.
-- **Nunca escreva nome de outro cliente** no slide (oportunidades no segmento
-  saem só como assunto).
+- **Nunca escreva nome de outro cliente** no slide. Oportunidades no segmento
+  saem **detalhadas** (o quê, como muda o fluxo, onde já roda, para quem
+  serve), comparadas com o que o cliente já tem — sem nome, código, volume
+  ou sistema próprio de outro cliente
+  ([05-oraculo.md](conhecimento/05-oraculo.md)).
 - **Slides 6 a 8 saem das evidências** (`evidencias.py`): não pergunte esses
   textos à gestora; mostre as evidências e reescreva só o que tiver `REVISAR`.
 - **Escopo só do Oráculo** (campo `objetivo` do projeto, via `oraculo.py`).

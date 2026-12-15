@@ -267,11 +267,21 @@ features que este cliente já tem e conta em quantos clientes cada uma
 roda. A coluna `industria` não é usada — às vezes ela traz nome de
 cliente.
 
+O script também traz, para cada assunto, o que os robôs desses clientes
+fazem (o objetivo deles, já sem nome, código ou volume), os sistemas que
+usam, quais deles este cliente já usa e os robôs deste cliente que já
+mexem nesses sistemas. Compare ANTES de sugerir. Cada item (até 4) diz:
+o quê exatamente (documento, operação, sistema de mercado), como muda o
+fluxo do cliente, em quantos clientes do segmento já roda e para quem
+serve. Ex.: "Certificado Sanitário Internacional (MAPA): o robô emite a
+DCPOA e o certificado no SigSif a partir da nota fiscal; a equipe só
+confere. Em operação em 6 clientes do segmento, para quem exporta produto
+de origem animal."
+
 NUNCA entra nome de outro cliente no slide — nem no texto, nem como
-exemplo. O ATE vai para fora. Pode reescrever cada item como oportunidade
-("Cadastro de processos: hoje roda em 3 clientes do segmento"), desde que
-o assunto e a contagem sejam os do script. Tira o que não fizer sentido
-para este cliente e me diz o que tirou.
+exemplo, nem dentro de nome de sistema. O ATE vai para fora. Nada além do
+que o objetivo diz. Tira o que não se encaixa neste cliente e me diz o que
+tirou e por quê.
 
 
 ════════════════════════════════════════════════════════════════════
