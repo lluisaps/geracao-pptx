@@ -9,6 +9,9 @@
                             sem isto o script lista as opções e para
     --robo 24,25            junta as linhas 24 e 25 num ATE só (o mesmo robô
                             em dois fluxos, por exemplo)
+    --robo todos            todos os robôs do cliente num ATE só, com os
+                            números separados por robô e o total do cliente
+    --robo ABC01+ABC02      só esses robôs, do mesmo jeito
     --competencia <Mmm/AA>  padrão: o último mês do trimestre
     --planilha <caminho>    padrão: a única .xlsx ao lado deste script
     --saida <arquivo>       padrão: params.json, ao lado deste script
@@ -336,6 +339,8 @@ def listar_robos(robos, motivo):
         if detalhe:
             print("  %-17s %s" % ("", limpar(detalhe)[:90]))
     print("\n  o número é a linha da planilha — use quando o código repetir")
+    print("  --robo todos         todos num ATE só, com os números separados por robô")
+    print("  --robo ABC01+ABC02   só esses, juntos no mesmo ATE")
     sys.exit(2)
 
 
@@ -598,9 +603,32 @@ def referencia_valor():
     return ref if isinstance(ref, dict) else None
 
 
+def _disp(glpi_sla, chamados, ini, fim, codigos):
+    print()
+    d = glpi_sla.disponibilidade(chamados, ini, fim, codigos)
+    glpi_sla.relatorio_disponibilidade(d, codigos)
+    disp = OrderedDict((k, v) for k, v in d.items() if not k.startswith("_"))
+    if d["percentual"] is not None:
+        disp["percentual"] = round(d["percentual"], 3)
+    return disp
+
+
 def dados_glpi(cliente, ini, fim, codigos):
     """(grafico_sla, disponibilidade, pistas de melhoria, chamados do robô
-    com descrição e solução) numa sessão só.
+    com descrição e solução) numa sessão só. Um robô: ver dados_glpi_varios."""
+    sla, geral, por_robo = dados_glpi_varios(cliente, ini, fim,
+                                             [codigos] if codigos else [])
+    if not por_robo:
+        return sla, None, None, []
+    disp, pistas, robo_chamados = por_robo[0]
+    return sla, disp, pistas, robo_chamados
+
+
+def dados_glpi_varios(cliente, ini, fim, grupos):
+    """(grafico_sla, disponibilidade do conjunto, [(disponibilidade, pistas,
+    chamados) por robô]) numa sessão só. grupos = uma lista de códigos por
+    robô. A disponibilidade do conjunto junta os chamados de todos os robôs
+    (parada de qualquer um conta, sem dobrar a mesma hora).
 
     O SLA sai sempre com --tudo: o gráfico é volume, e volume não se filtra.
     A linha de exclusões sai junto, para o ATE e o Dashboard Sustain não
@@ -615,23 +643,22 @@ def dados_glpi(cliente, ini, fim, codigos):
             glpi_sla.contar_exclusoes(chamados, buckets), True)
         print()
         glpi_sla.relatorio(buckets)
-        disp, pistas = None, None
-        if codigos:
-            print()
-            d = glpi_sla.disponibilidade(chamados, ini, fim, codigos)
-            glpi_sla.relatorio_disponibilidade(d, codigos)
-            disp = OrderedDict((k, v) for k, v in d.items()
-                               if not k.startswith("_"))
-            if d["percentual"] is not None:
-                disp["percentual"] = round(d["percentual"], 3)
+        por_robo = []
+        import evidencias
+        for codigos in grupos:
+            if not codigos:
+                por_robo.append((None, None, []))
+                continue
+            disp = _disp(glpi_sla, chamados, ini, fim, codigos)
             pistas = pistas_de_melhoria(glpi_sla, chamados, buckets, codigos)
             # na mesma sessão: descrição e solução dos chamados do robô, que
             # viram as evidências dos slides 6 a 8 (evidencias.py)
-            import evidencias
-            robo_chamados = evidencias.chamados_do_robo(sess, chamados, codigos, ini, fim)
-        else:
-            robo_chamados = []
-        return glpi_sla.bloco_params(buckets), disp, pistas, robo_chamados
+            por_robo.append((disp, pistas, evidencias.chamados_do_robo(
+                sess, chamados, codigos, ini, fim)))
+        todos = [c for g in grupos for c in g]
+        geral = (_disp(glpi_sla, chamados, ini, fim, todos)
+                 if len(grupos) > 1 and todos else None)
+        return glpi_sla.bloco_params(buckets), geral, por_robo
     finally:
         try:
             glpi_sla._req(glpi_sla.BASE + "/killSession",
@@ -782,6 +809,362 @@ def bloco_volume(por_mes, baldes, cfg):
     ])
 
 
+def projeto_do_robo(oraculo, todos_oraculo, cliente, robo):
+    """O projeto do Oráculo deste robô, ou None. Sem código na OBS, o código
+    vem do Oráculo (pela tabela) e é gravado no robo."""
+    achados = oraculo.projetos_do_robo(todos_oraculo, cliente, robo["codigo"],
+                                       robo["tabelas"])
+    if not achados and robo["codigo"]:
+        # código da planilha que não está no nome do projeto: tenta a tabela
+        achados = oraculo.projetos_do_robo(todos_oraculo, cliente, None,
+                                           robo["tabelas"])
+    proj = None
+    if len(achados) == 1:
+        proj = achados[0]
+    elif achados:
+        print("ATENÇÃO: as tabelas casam com mais de um projeto do Oráculo:\n  %s\n"
+              "         Repita com --robo <código> para escolher."
+              % "\n  ".join(p["nome"] for p in achados))
+    if proj and not robo["codigo"] and proj["codigo"]:
+        # OBS sem código: o Oráculo diz de quem é a tabela
+        robo["codigo"] = proj["codigo"]
+        print("código:  %s (a OBS não tem código; achado pela tabela no Oráculo)"
+              % robo["codigo"])
+    return proj
+
+
+# ------------------------------------------------- vários robôs num ATE só
+# "--robo todos" (ou "--robo ABC01+ABC02"): um ATE do cliente com os robôs
+# lado a lado. Cada número sai POR ROBÔ e o total do cliente é a soma — nada
+# de média de assertividade nem de tempo manual: cada robô usa o seu.
+TODOS = ("todos", "todos juntos", "juntos", "tudo", "all")
+
+
+def pedido_de_varios(pedido):
+    return bool(pedido) and (normalizar(pedido) in TODOS or "+" in pedido)
+
+
+def escolher_varios(robos, pedido):
+    if normalizar(pedido) in TODOS:
+        escolhidos = list(robos)
+    else:
+        escolhidos = [escolher_robo(robos, p.strip())
+                      for p in pedido.split("+") if p.strip()]
+    vistos, unicos = set(), []
+    for r in escolhidos:
+        if id(r) not in vistos:
+            vistos.add(id(r))
+            unicos.append(r)
+    return unicos
+
+
+def _prefixo(codigo, itens, limite):
+    """Itens de um robô com o código na frente, para o slide de vários."""
+    return ["**%s** · %s" % (codigo, i.replace(REVISAR, "")) if not i.startswith(REVISAR)
+            else "%s**%s** · %s" % (REVISAR, codigo, i[len(REVISAR):])
+            for i in itens[:limite]]
+
+
+def main_varios(cliente, robos, ini, fim, meses, competencia, saida, sem_banco):
+    import oraculo
+    import status as status_mod
+    n_robos = len(robos)
+    print("cliente: %s" % cliente)
+    print("robôs:   %d, num ATE só (números separados por robô)" % n_robos)
+    for r in robos:
+        print("  %-8s linhas %-8s %s" % (etiqueta_do_robo(r),
+                                         ",".join(str(n) for n in r["linhas"]),
+                                         ", ".join(r["tabelas"])))
+        if r["quebra"]:
+            print("           (a quebra por %s fica de fora: o gráfico aqui é por robô)"
+                  % r["quebra"])
+
+    print()
+    print("=" * 68)
+    print("ORÁCULO")
+    print("=" * 68)
+    try:
+        todos_oraculo = oraculo.carregar()
+    except Exception as e:
+        sys.exit("não consegui ler o Oráculo (%s). Pare aqui e avise." % e)
+    dados = []
+    for r in robos:
+        proj = projeto_do_robo(oraculo, todos_oraculo, cliente, r)
+        cod = etiqueta_do_robo(r)
+        d = OrderedDict([("robo", r), ("codigo", cod), ("proj", proj)])
+        print("\n[%s] %s" % (cod, proj["nome"] if proj else
+                             "SEM PROJETO NO ORÁCULO — peça o escopo deste robô"))
+        if proj and proj["objetivo"]:
+            d["curto"] = encurtar_objetivo(limpar(proj["objetivo"]))
+            print("  escopo: %s" % d["curto"])
+            for k in ("SISTEMA", "FEATURE", "SEG_PROJETO"):
+                print("  %-8s %s" % (k.lower()[:7] + ":", " | ".join(proj[k]) or "—"))
+        else:
+            d["curto"] = None
+        dados.append(d)
+
+    grupos = [[d["robo"]["codigo"]] if d["robo"]["codigo"] else [] for d in dados]
+    bloco_sla, disp_geral = None, None
+    if not sem_banco:
+        for d in dados:
+            print()
+            print("=" * 68)
+            print("EXECUÇÕES (banco) — %s" % d["codigo"])
+            print("=" * 68)
+            # a quebra própria do robô não entra: aqui o gráfico é por robô
+            _, d["pct"], d["soma"], d["baldes"], d["por_mes"] = dados_execucoes(
+                d["robo"]["tabelas"], ini, fim, None, d["codigo"])
+        print()
+        print("=" * 68)
+        print("CHAMADOS (GLPI, com --tudo) — do cliente, todos os robôs")
+        print("=" * 68)
+        bloco_sla, disp_geral, por_robo = dados_glpi_varios(cliente, ini, fim, grupos)
+        for d, (disp, pistas, chamados) in zip(dados, por_robo):
+            d["disp"], d["pistas"], d["chamados"] = disp, pistas, chamados
+    else:
+        for d in dados:
+            d.update(pct=None, soma={}, baldes={}, por_mes=None, disp=None,
+                     pistas=None, chamados=[])
+
+    # ------------------------------------------------ valor, robô a robô
+    for d in dados:
+        cfg = config_valor(d["robo"]["codigo"])
+        d["cfg"] = cfg
+        print()
+        print("--- valor gerado — %s" % d["codigo"])
+        d["valor"] = valor_gerado(d["soma"], d["baldes"], cfg)
+        if d["proj"] and cfg.get("minutos_por_item") is None:
+            ctx = oraculo.contexto_mao_de_obra(d["proj"])
+            print("MÃO DE OBRA — proponha o tempo manual por item de %s (Oráculo)"
+                  % d["codigo"])
+            print("  objetivo: %s" % ctx["objetivo"])
+            print("  sistemas: %s" % (" | ".join(ctx["sistemas"]) or "—"))
+            print("  features: %s" % (" | ".join(ctx["features"]) or "—"))
+            print("  %s itens entregues no trimestre."
+                  % milhar(d["valor"]["itens_entregues"] or 0))
+
+    # ------------------------------------------------ evidências, robô a robô
+    if not sem_banco:
+        import evidencias
+        for d in dados:
+            print()
+            print("=" * 68)
+            print("EVIDÊNCIAS DO TRIMESTRE — %s" % d["codigo"])
+            print("=" * 68)
+            soma, baldes = d["soma"], d["baldes"]
+            nota = ({"repositorio": d["proj"]["repositorios"][0]}
+                    if d["proj"] and d["proj"]["repositorios"] else None)
+            externo = sum(n for st, n in soma.items()
+                          if grupo_do_status(st, baldes.get(st)) == "externo")
+            exc = sorted(((st, n) for st, n in soma.items()
+                          if grupo_do_status(st, baldes.get(st)) == "negocio"),
+                         key=lambda x: -x[1])[:3]
+            fal = sorted(((st, n) for st, n in soma.items()
+                          if grupo_do_status(st, baldes.get(st)) == "falha"),
+                         key=lambda x: -x[1])[:2]
+            ev = evidencias.coletar(d["chamados"], grupos[dados.index(d)], ini, fim,
+                                    nota, [], d["robo"]["tabelas"],
+                                    sum(soma.values()), externo, exc, fal)
+            d["textos"] = evidencias.redigir(ev)
+            evidencias.relatorio(ev, d["textos"])
+
+    # ------------------------------------------------ segmento, sem repetir
+    print()
+    print("=" * 68)
+    print("SEGMENTO (Oráculo)")
+    print("=" * 68)
+    segmento, origens = [], []
+    for d in dados:
+        if not d["proj"]:
+            continue
+        itens, origem = oraculo.oportunidades(todos_oraculo, d["proj"])
+        origens.append("%s: %s" % (d["codigo"], origem))
+        for i in itens or []:
+            assunto = i.split("**")[1] if i.count("**") >= 2 else i
+            if assunto not in [s.split("**")[1] for s in segmento]:
+                segmento.append(i)
+    segmento = segmento[:6]
+    print("origem:  %s" % "; ".join(origens or ["nenhum robô achado no Oráculo"]))
+    for item in segmento:
+        print("  - %s" % item.replace("**", ""))
+
+    # ------------------------------------------------ params do conjunto
+    codigos = [d["codigo"] for d in dados]
+    params = OrderedDict()
+    params["cliente"] = cliente
+    params["competencia"] = competencia
+    params["robos"] = codigos
+    partes = ["**%s**: %s" % (d["codigo"], d["curto"]) for d in dados if d["curto"]]
+    faltam = [d["codigo"] for d in dados if not d["curto"]]
+    params["escopo"] = (REVISAR + "condensar: uma frase curta por robô, ~260 "
+                        "caracteres no total. " + " ".join(partes)
+                        + ("" if not faltam else
+                           " (sem objetivo no Oráculo: %s)" % ", ".join(faltam)))
+
+    # gráfico: uma barra por robô, uma série por mês (formato quebrado)
+    chaves = None
+    for d in dados:
+        if d["por_mes"]:
+            chaves = list(d["por_mes"].keys())
+            break
+    if chaves:
+        params["grafico_execucoes"] = OrderedDict([
+            ("titulo", "Execuções por robô - %s" % ", ".join(meses)),
+            ("categorias", codigos),
+            ("series", [OrderedDict([
+                ("nome", MESES_NOME[m - 1]),
+                ("valores", [sum((d["por_mes"] or {}).get((a, m), {}).values())
+                             for d in dados])]) for (a, m) in chaves]),
+        ])
+    else:
+        params["grafico_execucoes"] = OrderedDict([
+            ("titulo", "Execuções - %s" % ", ".join(meses)),
+            ("meses", meses), ("execucoes", [0] * len(meses))])
+    # assertividade do conjunto pela mesma régua: (total - falhas) / total
+    total = sum(sum(d["soma"].values()) for d in dados)
+    falhas = sum(n for d in dados for st, n in d["soma"].items()
+                 if d["baldes"].get(st) == status_mod.FALHA)
+    pct = 100.0 * (total - falhas) / total if total else None
+    params["grafico_execucoes"]["assertividade"] = round(pct, 2) if pct is not None else None
+    params["grafico_execucoes"]["assertividade_por_robo"] = [
+        OrderedDict([("robo", d["codigo"]),
+                     ("percentual", round(d["pct"], 2) if d["pct"] is not None else None)])
+        for d in dados]
+    params["grafico_sla"] = bloco_sla or OrderedDict([
+        ("meses", meses), ("chamados", [0] * len(meses)),
+        ("dentro_do_sla", [0] * len(meses))])
+
+    # valor: cada robô com o próprio tempo manual; o total é a soma das horas
+    por_robo, entregas, estimados, origens_v = [], [], [], []
+    for d in dados:
+        v = d["valor"]
+        itens, mins, custo = v["itens_entregues"], v["minutos_por_item"], v["custo_hora"]
+        horas = itens * mins / 60.0 if itens and mins else (0.0 if not itens else None)
+        por_robo.append(OrderedDict([("robo", d["codigo"]), ("itens", itens),
+                                     ("minutos_por_item", mins), ("custo_hora", custo),
+                                     ("horas", None if horas is None else round(horas, 2))]))
+        entregas += ["%s (%s)" % (e, d["codigo"]) for e in v["entregas"]]
+        estimados += [c for c in v.get("estimativa_base") or [] if c not in estimados]
+        if v.get("origem") and v["origem"] not in origens_v:
+            origens_v.append(v["origem"])
+    horas_ok = all(p["horas"] is not None for p in por_robo)
+    minutos = {p["minutos_por_item"] for p in por_robo if p["itens"]}
+    custos = {p["custo_hora"] for p in por_robo if p["itens"]}
+    valor = OrderedDict([
+        ("itens_entregues", sum(p["itens"] or 0 for p in por_robo)),
+        ("minutos_por_item", minutos.pop() if len(minutos) == 1 else None),
+        ("custo_hora", custos.pop() if len(custos) == 1 else None),
+        ("horas", round(sum(p["horas"] for p in por_robo), 2) if horas_ok else None),
+        ("entregas", entregas),
+        ("por_robo", por_robo),
+    ])
+    if horas_ok and all(p["custo_hora"] for p in por_robo if p["itens"]):
+        valor["economia"] = round(sum(p["horas"] * (p["custo_hora"] or 0)
+                                      for p in por_robo), 2)
+    if estimados:
+        valor["estimativa_base"] = estimados
+    if origens_v:
+        valor["origem"] = "; ".join(origens_v)
+    params["valor_gerado"] = valor
+    print()
+    print("VALOR DO CONJUNTO:")
+    for p in por_robo:
+        print("  %-8s %s itens × %s min = %s h  (R$ %s/h)"
+              % (p["robo"], milhar(p["itens"] or 0), p["minutos_por_item"],
+                 "—" if p["horas"] is None else decimal_br(p["horas"]),
+                 p["custo_hora"]))
+    print("  total    %s h%s" % ("—" if valor["horas"] is None else decimal_br(valor["horas"]),
+                                 "  ->  R$ %s" % decimal_br(valor["economia"], 2)
+                                 if valor.get("economia") is not None else ""))
+
+    # disponibilidade: a do conjunto (parada de qualquer robô conta) e a de cada um
+    disp = disp_geral or (dados[0]["disp"] if n_robos == 1 else None)
+    if disp is not None:
+        disp = OrderedDict(disp)
+        disp["por_robo"] = [OrderedDict([("robo", d["codigo"]),
+                                         ("percentual", (d["disp"] or {}).get("percentual"))])
+                            for d in dados]
+    params["disponibilidade"] = disp
+
+    if any(d["por_mes"] for d in dados):
+        params["volume_processado"] = bloco_volume_varios(dados)
+        cont = OrderedDict((g, 0) for g in ("sucesso", "externo", "negocio", "falha"))
+        for d in dados:
+            for st, n in d["soma"].items():
+                cont[grupo_do_status(st, d["baldes"].get(st))] += n
+        params["prevencao"] = bloco_prevencao(cont, bloco_sla, disp, pct)
+        if params["prevencao"] and not sem_banco:
+            params["prevencao"]["faixa"] = OrderedDict([
+                ("titulo", "**Operação** protegida"),
+                ("texto", " ".join("%s: %s" % (d["codigo"], d["textos"]["faixa"])
+                                   for d in dados))])
+
+    # slides 7 e 8: o texto de cada robô com o código na frente
+    lim = 3 if n_robos == 2 else 2
+    if not sem_banco:
+        entregue = [i for d in dados for i in _prefixo(d["codigo"], d["textos"]["entregue"], lim)]
+        evitar = [i for d in dados for i in _prefixo(d["codigo"], d["textos"]["evitar_falhas"], lim)]
+        proximas = [i for d in dados for i in _prefixo(d["codigo"], d["textos"]["proximas"], 2)]
+    else:
+        entregue = [REVISAR + "o que foi entregue em cada robô"]
+        evitar = [REVISAR + "ajustes, prevenções, causas de chamado tratadas"]
+        proximas = [REVISAR + "escreva na mensagem do pedido"]
+    params["melhorias"] = OrderedDict([
+        ("esquerda", [OrderedDict([("topico", "O que foi entregue nos robôs"),
+                                   ("itens", entregue)])]),
+        ("direita", [OrderedDict([("topico", "O que fizemos para evitar falhas"),
+                                  ("itens", evitar)])]),
+    ])
+    params["proximas_evolucoes"] = OrderedDict([
+        ("esquerda", [OrderedDict([("topico", "Próximas evoluções"), ("itens", proximas)])]),
+        ("direita", [OrderedDict([("topico", "Oportunidades no segmento"),
+                                  ("itens", segmento or [REVISAR + "nenhuma oportunidade no Oráculo"])])]),
+    ])
+
+    import ambiente
+    ambiente.pode_escrever(saida)
+    with io.open(saida, "w", encoding="utf-8") as f:
+        json.dump(params, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    pendentes = [k for k, v in params.items()
+                 if REVISAR in json.dumps(v, ensure_ascii=False)]
+    print()
+    print("=" * 68)
+    print("escrito: %s  (%d robôs num ATE só: %s)" % (saida, n_robos, ", ".join(codigos)))
+    print("ainda com REVISAR: %s" % (", ".join(pendentes) or "nada"))
+    print()
+    print("depois de revisar:")
+    print("    python gerar.py %s ATE-%s-%s.pptx --conferir"
+          % (os.path.basename(saida), cliente.split()[0],
+             competencia.replace("/", "")))
+
+
+def bloco_volume_varios(dados):
+    """Volume processado com os robôs separados: as entregas de cada robô,
+    o total dele em destaque e, no fim, o total do cliente."""
+    blocos = [(d, bloco_volume(d["por_mes"], d["baldes"], d["cfg"]))
+              for d in dados if d["por_mes"]]
+    colunas = blocos[0][1]["colunas"]
+    linhas, geral = [], None
+    for d, b in blocos:
+        entregas = [l for l in b["linhas"][:-1] if l["rotulo"] not in (
+            "Casos fora da regra, separados automaticamente",
+            "Falhas de API detectadas e registradas", "Falhas do robô")]
+        for l in entregas[:2]:
+            l = OrderedDict(l)
+            l["rotulo"] = "%s · %s" % (d["codigo"], l["rotulo"])
+            linhas.append(l)
+        tot = OrderedDict(b["linhas"][-1])
+        tot["rotulo"] = "**Total %s**" % d["codigo"]
+        linhas.append(tot)
+        geral = (list(tot["valores"]) if geral is None
+                 else [x + y for x, y in zip(geral, tot["valores"])])
+    linhas.append(OrderedDict([("rotulo", "**Total do cliente**"),
+                               ("valores", geral), ("destaque", True)]))
+    return OrderedDict([("subtitulo", "O que cada robô entregou, mês a mês"),
+                        ("colunas", colunas), ("linhas", linhas)])
+
+
 # ---------------------------------------------------------------- programa
 def opcao(nome, padrao=None):
     if nome in sys.argv:
@@ -822,6 +1205,12 @@ def main():
     planilha = achar_planilha(planilha)
     print("arquivo: %s" % planilha)
     cliente, robos = resolver_robos(planilha, cliente_pedido)
+    if pedido_de_varios(robo_pedido):
+        escolhidos = escolher_varios(robos, robo_pedido)
+        if len(escolhidos) > 1:
+            return main_varios(cliente, escolhidos, ini, fim, meses,
+                               competencia, saida, sem_banco)
+        robo_pedido = etiqueta_do_robo(escolhidos[0])
     robo = escolher_robo(robos, robo_pedido)
     if len(robo["tabelas"]) > 1 and not robo["somavel"]:
         print("ATENÇÃO: %d tabelas neste robô e a OBS não diz 'pode somar'.\n"
@@ -850,24 +1239,7 @@ def main():
         todos_oraculo = oraculo.carregar()
     except Exception as e:
         sys.exit("não consegui ler o Oráculo (%s). Pare aqui e avise." % e)
-    achados = oraculo.projetos_do_robo(todos_oraculo, cliente, robo["codigo"],
-                                       robo["tabelas"])
-    if not achados and robo["codigo"]:
-        # código da planilha que não está no nome do projeto: tenta a tabela
-        achados = oraculo.projetos_do_robo(todos_oraculo, cliente, None,
-                                           robo["tabelas"])
-    proj = None
-    if len(achados) == 1:
-        proj = achados[0]
-    elif achados:
-        print("ATENÇÃO: as tabelas casam com mais de um projeto do Oráculo:\n  %s\n"
-              "         Repita com --robo <código> para escolher."
-              % "\n  ".join(p["nome"] for p in achados))
-    if proj and not robo["codigo"] and proj["codigo"]:
-        # OBS sem código: o Oráculo diz de quem é a tabela
-        robo["codigo"] = proj["codigo"]
-        print("código:  %s (a OBS não tem código; achado pela tabela no Oráculo)"
-              % robo["codigo"])
+    proj = projeto_do_robo(oraculo, todos_oraculo, cliente, robo)
     objetivo = limpar(proj["objetivo"]) if proj and proj["objetivo"] else None
     if proj:
         origem = "Oráculo, projeto %r (id %d), campo objetivo" % (proj["nome"], proj["id"])

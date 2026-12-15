@@ -13,6 +13,10 @@ dias úteis        = horas poupadas ÷ 8
 economia          = horas poupadas × custo/hora da equipe
 ```
 
+No slide, os dias saem como **"≈ N dias de 8 h"**, sempre com a base. Abaixo
+de 10 dias, com uma casa (14,5 h → "≈ 1,8 dias de 8 h"). Arredondar para
+"≈ 2 dias úteis" ao lado de "15 h" parecia conta errada para quem lê.
+
 - **Exceção de negócio não entra nas horas**: não foi trabalho poupado.
 - **Tempo manual e custo/hora são do cliente.** Vêm do cabeçalho do pedido e
   vão para o `valor-local.json`, por código de robô.

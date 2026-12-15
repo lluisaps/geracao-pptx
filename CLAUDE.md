@@ -57,7 +57,11 @@ vence qualquer divergência — diga qual foi.
 - **Sem tempo manual do cliente, estime pela mão de obra do robô** (Oráculo)
   e grave só depois do ok da gestora — padrão em
   [02-valor-gerado.md](conhecimento/02-valor-gerado.md).
-- **Um ATE é de um robô.** Cliente com vários robôs: liste e pergunte.
+- **Cliente com vários robôs: liste e pergunte** — um robô, ou todos juntos
+  (`--robo todos` / `--robo ABC01+ABC02`): um ATE só, com cada número
+  separado por robô e o total do cliente
+  ([01-estrutura-dos-slides.md](conhecimento/01-estrutura-dos-slides.md)).
+  Nunca some dois robôs num número sem mostrar a parte de cada um.
 - **Mostre antes de gerar** o que o [PROMPT.md](PROMPT.md) manda mostrar.
 
 ## Onde está cada coisa

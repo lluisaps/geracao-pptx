@@ -131,10 +131,12 @@ o projeto do mesmo cliente cuja tabela_banco é a mesma tabela ou o mesmo
 prefixo (yank_000123 casa com yank_000123_filtros).
 
 Se o cliente tiver mais de um robô, ele lista e para. Me mostra a lista e
-espera eu escolher — um ATE é de UM ROBÔ SÓ, não chuta e não soma robôs
-diferentes. Depois roda de novo com --robo <código>, ou --robo <número da
-linha> quando o mesmo código aparecer em mais de uma linha. Se eu disser
-que são os fluxos do mesmo robô, junta as linhas com --robo <linha>,<linha>.
+espera eu escolher — não chuta. Depois roda de novo com --robo <código>, ou
+--robo <número da linha> quando o mesmo código aparecer em mais de uma linha.
+Se eu disser que são os fluxos do mesmo robô, junta as linhas com
+--robo <linha>,<linha>. Se eu pedir os robôs JUNTOS, roda com --robo todos
+(ou --robo ABC01+ABC02): um ATE só, com cada número separado por robô e o
+total do cliente — nunca um número somado sem a parte de cada robô.
 
 Se ele falhar em algum ponto, me diz onde falhou antes de contornar. O
 contorno é rodar na mão e montar o params.json você:

@@ -57,14 +57,25 @@ function caminhoScript(nome) {
     return m ? `/${m[1].toLowerCase()}/${m[2]}` : p;
 }
 
+/** Caminho real (segue atalho/junction e nome abreviado do Windows). O Claude Code
+ *  confere as regras contra o caminho REAL, então elas valem para os dois. */
+function real(p) {
+    try { return fs.realpathSync.native(p); } catch (_) { return p; }
+}
+function variantes(p) {
+    return [...new Set([p, real(p)])];
+}
+
 function permissoes(pasta) {
     const repo = cfg.repositorio;
+    const repos = variantes(repo);
     const home = require('os').homedir();
     const permitidas = [
-        `Read(${absoluto(pasta)}/**)`,
-        `Read(${absoluto(repo)}/conhecimento/**)`,
-        `Read(${absoluto(repo)}/CLAUDE.md)`,
-        `Read(${absoluto(repo)}/PROMPT.md)`,
+        ...variantes(pasta).map((d) => `Read(${absoluto(d)}/**)`),
+        ...repos.flatMap((r) => [
+            `Read(${absoluto(r)}/conhecimento/**)`,
+            `Read(${absoluto(r)}/CLAUDE.md)`,
+            `Read(${absoluto(r)}/PROMPT.md)`]),
         // Grep/Glob NÃO entram soltos: liberados sem caminho alcançam o disco
         // inteiro (pentest: Grep leu o código do repositório). Sem regra
         // própria, seguem as regras de Read acima. Edit/Write soltos ficam
@@ -78,11 +89,12 @@ function permissoes(pasta) {
         'Read(**/.env*)', 'Read(**/.git/**)', 'Read(**/.credentials*)', 'Read(**/*.pem)', 'Read(**/id_rsa*)',
         `Read(${absoluto(home)}/.claude/**)`, `Read(${absoluto(home)}/.ssh/**)`, `Read(${absoluto(home)}/.aws/**)`,
         `Read(${absoluto(home)}/.config/**)`,
-        `Read(${absoluto(repo)}/.env*)`, `Read(${absoluto(repo)}/.git/**)`,
-        // dado de cliente fora da conversa
-        `Read(${absoluto(repo)}/*.xlsx)`, `Read(${absoluto(repo)}/*-local.json)`, `Read(${absoluto(repo)}/params*.json)`,
-        // nada permanente: repositório inteiro só leitura
-        `Edit(${absoluto(repo)}/**)`, `Write(${absoluto(repo)}/**)`];
+        ...repos.flatMap((r) => [
+            `Read(${absoluto(r)}/.env*)`, `Read(${absoluto(r)}/.git/**)`,
+            // dado de cliente fora da conversa
+            `Read(${absoluto(r)}/*.xlsx)`, `Read(${absoluto(r)}/*-local.json)`, `Read(${absoluto(r)}/params*.json)`,
+            // nada permanente: repositório inteiro só leitura
+            `Edit(${absoluto(r)}/**)`, `Write(${absoluto(r)}/**)`])];
     const vault = vaultPadrao();
     if (vault) proibidas.push(`Read(${absoluto(vault)}/**)`, `Edit(${absoluto(vault)}/**)`, `Write(${absoluto(vault)}/**)`);
     return { permitidas, proibidas };
@@ -207,7 +219,10 @@ COMO TRABALHAR NESTA CONVERSA
     <<opcoes: Opção curta 1 | Opção curta 2 | Opção curta 3>>   (2 a 4 opções)
     <<valor: Tempo manual por item (min)>>                       (um número)
   Ex.: aprovar escopo -> <<opcoes: Aprovo | Quero mais curto | Vou mandar outro>>;
-  robô -> <<opcoes: ABC01 | ABC02>>; tempo -> <<valor: Tempo manual por item (min)>>.
+  robô -> <<opcoes: ABC01 | ABC02 | Todos juntos>>; tempo -> <<valor: Tempo manual por item (min)>>.
+- Cliente com mais de um robô: ofereça cada robô e "Todos juntos". "Todos
+  juntos" é UM ATE com os robôs lado a lado e os números separados por robô
+  (--robo todos; só alguns: --robo ABC01+ABC02).
   Pergunta aberta (algo que a pessoa queira acrescentar) vai sem marcação.
 - Mensagens podem chegar com uma linha "[Campos lidos da mensagem: ...]":
   são o cliente, trimestre, robô, tempo e custo que a tela já reconheceu por

@@ -33,4 +33,6 @@ pelo número + conjunto de letras. Onde divergirem, **vale a planilha**.
 - cliente fora da planilha → peça a linha; não descubra pelo banco;
 - mais de um robô → liste e espere a escolha (`--robo <código>`,
   `--robo <linha>`, `--robo <linha>,<linha>` se a gestora disser que é o mesmo
-  robô).
+  robô, ou `--robo todos` / `--robo ABC01+ABC02` para os robôs juntos num ATE
+  com os números separados — ver 01). A vírgula **soma** linhas num robô só;
+  o `+` **mantém** os robôs separados no mesmo ATE.

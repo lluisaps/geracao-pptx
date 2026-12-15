@@ -65,7 +65,7 @@ Abre os números do slide 2 para quem quer ver a conta:
 
 | Coluna | Número | Legenda | Pílula |
 |---|---|---|---|
-| Horas economizadas | `1.764 h` | `35.276 itens × 3 min manuais` | `≈ 220 dias úteis` |
+| Horas economizadas | `1.764 h` | `35.276 itens × 3 min manuais` | `≈ 220 dias de 8 h` |
 | Valor financeiro | `R$ 79,4 mil` | `1.764 h × custo médio da equipe` | `R$ 45/h` |
 | Disponibilidade | `99,9%` | `Abr 100% · Mai 99,9% · Jun 100%` | `1 chamado` |
 
@@ -117,6 +117,30 @@ correção ([11](11-evidencias-do-trimestre.md)). Sem registro, o texto diz isso
 
 ### 9 · Encerramento
 Fixo.
+
+## Vários robôs num ATE só (`--robo todos`)
+
+Quando a gestora pede os robôs do cliente **juntos**, sai um ATE com os mesmos
+slides, os robôs lado a lado e **cada número separado por robô**. O
+`params.json` ganha `"robos": [...]` e o `gerar.py` muda sozinho:
+
+| Slide | Número grande | Linha de baixo |
+|---|---|---|
+| 2 · escopo | — | uma frase curta por robô, `**ABC01**: …` (~260 caracteres no total) |
+| 2 · itens processados | total do cliente | `ABC01 1.200 · ABC02 4.500` |
+| 2 · horas / economia | soma das horas de cada robô (cada um com o **próprio** tempo manual e custo/hora) | dias de 8 h e a base |
+| 2 · disponibilidade | a do conjunto (parada de qualquer robô conta, sem dobrar hora) | `ABC01 100% · ABC02 98,5%` |
+| 2 · entregas | — | cada entrega com o robô entre parênteses |
+| 3 · horas e valor | soma | horas e R$ de cada robô; disponibilidade mês a mês |
+| 4 · execuções | gráfico **por robô**, uma série por mês | — |
+| 4 · assertividade | (total − falhas de todos) ÷ total | a de cada robô |
+| 5 · volume | — | entregas de cada robô, total de cada robô e total do cliente |
+| 7 e 8 | — | cada item com `**ABC01** ·` na frente |
+
+Regras: nada de média de assertividade nem de tempo manual — cada robô usa o
+seu e o total é soma. A quebra própria de um robô (coluna da OBS) não entra:
+no ATE conjunto o gráfico é por robô. Status sem classificação em qualquer
+robô para o script do mesmo jeito.
 
 ## Conferência antes de entregar
 

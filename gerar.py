@@ -177,6 +177,19 @@ def decimal_br(v, casas=1):
     return t.replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def dias_de_trabalho(horas):
+    """Horas -> jornadas de 8 h, dizendo a base: 14,5 h -> '≈ 1,8 dias de 8 h'.
+    Abaixo de 10 dias vai com uma casa: arredondar 14,5 h para '2 dias úteis'
+    parecia conta errada para quem lê."""
+    d = horas / 8.0
+    if d < 10:
+        n = decimal_br(d, 1)
+        n = n[:-2] if n.endswith(",0") else n
+    else:
+        n = milhar(d)
+    return "≈ %s %s de 8 h" % (n, "dia" if d < 1.05 else "dias")
+
+
 def reais(v):
     """Valor curto para cartão: R$ 950 / R$ 53,2 mil / R$ 1,4 mi."""
     if v >= 1e6:
@@ -307,24 +320,42 @@ def dinheiro(v):
     return milhar(v) if float(v).is_integer() else decimal_br(v, 2)
 
 
-def slide_valor(slide, itens, minutos, horas, custo, pct_disp, detalhe_disp, disp, estimado=False):
-    """Tipo 'números' do modelo: horas, economia e disponibilidade abertas."""
+def slide_valor(slide, itens, minutos, horas, custo, pct_disp, detalhe_disp, disp,
+                estimado=False, economia=None, por_robo=None):
+    """Tipo 'números' do modelo: horas, economia e disponibilidade abertas.
+    Com por_robo (vários robôs), a legenda das horas e da economia abre o
+    número de cada robô."""
     cabecalho(slide, "Valor Gerado", "Horas e Valor **Financeiro**",
               "Valores estimados — a confirmar com o cliente" if estimado
               else "Como chegamos aos números do trimestre")
-    casas = 0 if float(minutos).is_integer() else 1
+    if economia is None and custo:
+        economia = horas * custo
     _texto(slide, "Cabecalho Horas", "Horas economizadas")
     _texto(slide, "Numero Horas", "%s h" % milhar(horas), 28, True)
     # legenda e pílula cabem em UMA linha cada (a pílula tem ~1,3")
-    _texto(slide, "Legenda Horas", "%s itens × %s min manuais"
-           % (milhar(itens), decimal_br(minutos, casas)), 9)
-    _texto(slide, "Pilula Horas", "≈ %s dias úteis" % milhar(horas / 8), 11)
+    if por_robo:
+        _texto(slide, "Legenda Horas", " · ".join(
+            "%s %s h" % (p["robo"], milhar(p["horas"] or 0)) for p in por_robo), 9)
+    else:
+        casas = 0 if float(minutos).is_integer() else 1
+        _texto(slide, "Legenda Horas", "%s itens × %s min manuais"
+               % (milhar(itens), decimal_br(minutos, casas)), 9)
+    # a pílula tem ~1,3": a 11 pt cabem ~15 caracteres; acima disso a fonte
+    # encolhe para não quebrar em duas linhas ("≈ 255 dias de 8 h")
+    pilula = dias_de_trabalho(horas)
+    _texto(slide, "Pilula Horas", pilula, min(11, round(11 * 15.0 / len(pilula), 1)))
 
     _texto(slide, "Cabecalho Economia", "Valor financeiro")
-    if custo:
-        _texto(slide, "Numero Economia", reais(horas * custo), 28, True)
-        _texto(slide, "Legenda Economia", ("%s h × custo de referência" if estimado else "%s h × custo médio da equipe")
-               % milhar(horas), 9)
+    if economia is not None:
+        _texto(slide, "Numero Economia", reais(economia), 28, True)
+        if por_robo:
+            _texto(slide, "Legenda Economia", " · ".join(
+                "%s %s" % (p["robo"], reais((p["horas"] or 0) * (p["custo_hora"] or 0)))
+                for p in por_robo), 9)
+        else:
+            _texto(slide, "Legenda Economia", ("%s h × custo de referência" if estimado
+                                               else "%s h × custo médio da equipe")
+                   % milhar(horas), 9)
     else:
         _texto(slide, "Numero Economia", A_CONFIRMAR, 20, True)
         _texto(slide, "Legenda Economia", "falta o custo/hora médio da equipe", 9)
@@ -355,6 +386,43 @@ def _celula(cel, texto, tamanho=None, negrito=False, centro=False):
     _estilo(ps[0], tamanho, negrito, centro)
 
 
+EMU_POL = 914400.0
+LIMITE_TABELA_POL = 6.95   # a tabela não passa daqui (o slide tem 7,5" de altura)
+
+
+def _linhas_de(texto, largura_pol, tam):
+    """Quantas linhas o texto ocupa numa coluna (≈0,55 em por caractere,
+    margem de 0,1" de cada lado)."""
+    util = max(largura_pol - 0.2, 0.3)
+    por_linha = max(int(util * 72 / (tam * 0.55)), 1)
+    return sum(max(1, -(-len(t) // por_linha)) for t in str(texto).split("\n"))
+
+
+def _plano_tabela_volume(forma, colunas, linhas):
+    """Escolhe fonte, largura das colunas e altura das linhas para a tabela do
+    slide Volume CABER no slide e nenhum título ou número quebrar no meio
+    ("Novembr/o"). Tenta 11 pt e vai descendo até 7 pt.
+    Devolve (tam, largura_1a_coluna, largura_mes, altura_cabecalho, alturas, cabe)."""
+    larg = forma.width / EMU_POL
+    meses = colunas[1:]
+    orcamento = LIMITE_TABELA_POL - forma.top / EMU_POL
+    maior = max([len(str(c)) for c in meses]
+                + [len(_fmt(v)) for l in linhas for v in l["valores"]])
+    plano = None
+    for tam in (11, 10, 9, 8, 7):
+        necessario = maior * tam * 0.6 / 72 + 0.25          # título/número numa linha só
+        primeira = min(max(larg - necessario * len(meses), larg * 0.30), larg * 0.45)
+        mes = (larg - primeira) / len(meses)
+        cab = 0.40
+        alturas = [max(0.30, _linhas_de(l["rotulo"], primeira, tam) * tam * 1.2 / 72 + 0.12)
+                   for l in linhas]
+        cabe = cab + sum(alturas) <= orcamento and mes >= necessario - 0.01
+        plano = (tam, primeira, mes, cab, alturas, cabe)
+        if cabe:
+            break
+    return plano
+
+
 def slide_volume(slide, vol):
     """Tipo 'tabelas' do modelo: uma linha por entrega, uma coluna por mês."""
     cabecalho(slide, "Volume", vol.get("titulo", "Volume **Processado**"),
@@ -380,12 +448,16 @@ def slide_volume(slide, vol):
         grid.remove(grid.findall(qn("a:gridCol"))[-2])
         for tr in trs:
             tr.remove(tr.findall(qn("a:tc"))[-2])
-    # 1ª coluna (o rótulo) mais larga; o resto divide o que sobra
+    # fonte, colunas e linhas calculadas para caber no slide sem quebrar títulos
+    tam, w_primeira, w_mes, h_cab, alturas, cabe = _plano_tabela_volume(forma, colunas, linhas)
+    if not cabe:
+        print("  AVISO: a tabela do slide Volume não cabe nem a %d pt (%d linhas) — "
+              "reduza as linhas ou divida em dois slides." % (tam, len(linhas)),
+              file=sys.stderr)
     gcs = grid.findall(qn("a:gridCol"))
-    primeira = int(forma.width * 0.40)
+    primeira = int(w_primeira * EMU_POL)
     for i, gc in enumerate(gcs):
-        gc.set("w", str(primeira if i == 0 else
-                        (forma.width - primeira) // (len(gcs) - 1)))
+        gc.set("w", str(primeira if i == 0 else int(w_mes * EMU_POL)))
 
     # linhas: cabeçalho + uma por item, clonadas da 1ª linha de dados
     modelo_linha = deepcopy(trs[1])
@@ -396,12 +468,25 @@ def slide_volume(slide, vol):
 
     t = forma.table
     for j, nome in enumerate(colunas):
-        _celula(t.cell(0, j), nome, centro=j > 0)
+        _celula(t.cell(0, j), nome, tam, centro=j > 0)
     for i, linha in enumerate(linhas, 1):
         forte = bool(linha.get("destaque"))
-        _celula(t.cell(i, 0), linha["rotulo"], 11, forte)
+        _celula(t.cell(i, 0), linha["rotulo"], tam, forte)
         for j, v in enumerate(linha["valores"], 1):
-            _celula(t.cell(i, j), _fmt(v), 11, forte, centro=True)
+            _celula(t.cell(i, j), _fmt(v), tam, forte, centro=True)
+
+    # alturas das linhas e margens verticais enxutas (o modelo tem cabeçalho de 1")
+    from pptx.util import Emu
+    from pptx.enum.text import MSO_ANCHOR
+    t.rows[0].height = Emu(int(h_cab * EMU_POL))
+    for i, h in enumerate(alturas, 1):
+        t.rows[i].height = Emu(int(h * EMU_POL))
+    for r in range(len(linhas) + 1):
+        for c in range(len(colunas)):
+            cel = t.cell(r, c)
+            cel.margin_top = cel.margin_bottom = Emu(int(0.04 * EMU_POL))
+            cel.vertical_anchor = MSO_ANCHOR.MIDDLE
+    forma.height = Emu(int((h_cab + sum(alturas)) * EMU_POL))
 
 
 def slide_prevencao(slide, prev):
@@ -426,8 +511,27 @@ def slide_prevencao(slide, prev):
 
 
 # ------------------------------------------------------------------ principal
+def _textos(o):
+    """Todos os textos de um params.json, em qualquer nível."""
+    if isinstance(o, str):
+        yield o
+    elif isinstance(o, dict):
+        for v in o.values():
+            yield from _textos(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _textos(v)
+
+
 def gerar(params, saida):
     cfg = json.load(open(params, encoding="utf-8"))
+    # "REVISAR" é marca de texto sem aprovação: nunca pode chegar ao slide
+    pendentes = [t for t in _textos(cfg) if "REVISAR" in t]
+    if pendentes and "--permitir-revisar" not in sys.argv:
+        sys.exit("erro: %d texto(s) ainda com REVISAR — resolva antes de gerar "
+                 "(ex.: frase de entrega por status, escopo condensado):\n  - %s\n"
+                 "(--permitir-revisar gera mesmo assim, só para rascunho)"
+                 % (len(pendentes), "\n  - ".join(p[:90] for p in pendentes[:6])))
     prs = Presentation(TEMPLATE)
     papeis = identificar(prs)
     # s[...] mantém a ordem antiga para o miolo do código não mudar:
@@ -449,8 +553,19 @@ def gerar(params, saida):
     g = cfg["grafico_execucoes"]
     volume = (sum(sum(x["valores"]) for x in g["series"]) if g.get("series")
               else sum(g["execucoes"]))
+    # Vários robôs num ATE só ("robos" no params): cada cartão mostra o
+    # total do cliente e, na linha de baixo, o número de cada robô.
+    robos = cfg.get("robos") or []
+    varios = len(robos) > 1
+    if varios and g.get("series"):
+        por_robo_vol = [sum(x["valores"][i] for x in g["series"])
+                        for i in range(len(g["categorias"]))]
+        detalhe_vol = " · ".join("%s %s" % (c, milhar(n))
+                                 for c, n in zip(g["categorias"], por_robo_vol))
+    else:
+        detalhe_vol = "no trimestre"
     preencher_cartao(s[1], "Volume", milhar(volume), "itens processados",
-                     "no trimestre")
+                     detalhe_vol)
 
     # Horas e economia são estimativa: itens entregues × tempo manual médio,
     # e horas × custo/hora. As duas entradas vêm do cliente; sem elas o
@@ -462,24 +577,36 @@ def gerar(params, saida):
     # tempo/custo vindos da REFERÊNCIA BASE (cliente não informou): o slide
     # diz "estimativa" em vez de passar o número como se fosse do cliente
     estimado = set(v.get("estimativa_base") or [])
-    horas = itens * minutos / 60.0 if itens and minutos else None
+    # Com vários robôs, cada um tem o próprio tempo manual: o montar.py manda
+    # as horas já somadas (e a economia, se o custo/hora variar entre eles).
+    if v.get("horas") is not None:
+        horas = v["horas"]
+    else:
+        horas = itens * minutos / 60.0 if itens and minutos else None
+    economia = v.get("economia")
+    if economia is None and horas is not None and custo:
+        economia = horas * custo
     if horas is not None:
-        casas = 0 if float(minutos).is_integer() else 1
         # o equivalente em dias úteis mora AQUI, junto das horas: é a mesma
         # grandeza em outra unidade (8 h/dia), e o cartão já diz a base
+        if minutos:
+            casas = 0 if float(minutos).is_integer() else 1
+            base_min = "%s min por item" % decimal_br(minutos, casas)
+        else:
+            base_min = "tempo de cada robô"
         preencher_cartao(s[1], "Horas", "%s h" % milhar(horas),
                          "horas poupadas · estimativa" if "minutos_por_item" in estimado
                          else "horas de trabalho poupadas",
-                         "≈ %s dias úteis · %s min por item"
-                         % (milhar(horas / 8), decimal_br(minutos, casas)))
+                         "%s · %s" % (dias_de_trabalho(horas), base_min))
     else:
         preencher_cartao(s[1], "Horas", A_CONFIRMAR, "horas de trabalho poupadas",
                          "falta o tempo manual por item")
-    if horas is not None and custo:
-        preencher_cartao(s[1], "Economia", reais(horas * custo), "economia estimada",
-                         "%s h × R$ %s/h%s"
-                         % (milhar(horas), dinheiro(custo),
-                            " (referência base)" if estimado else " de custo operacional"))
+    if economia is not None:
+        preencher_cartao(s[1], "Economia", reais(economia), "economia estimada",
+                         ("%s h × R$ %s/h%s"
+                          % (milhar(horas), dinheiro(custo),
+                             " (referência base)" if estimado else " de custo operacional"))
+                         if custo else "%s h × custo/hora de cada robô" % milhar(horas))
     else:
         preencher_cartao(s[1], "Economia", A_CONFIRMAR, "economia estimada",
                          "falta o custo/hora da equipe" if horas is not None
@@ -505,6 +632,12 @@ def gerar(params, saida):
             detalhe_disp = " · ".join(
                 "%s %s" % (m["mes"][:3], pct_piso(m["percentual"]))
                 for m in meses_disp)
+        # vários robôs: o cartão do resumo mostra cada robô; o comparativo
+        # mês a mês (do conjunto) continua nos slides de valor e indicadores
+        dr = [r for r in disp.get("por_robo") or [] if r.get("percentual") is not None]
+        if varios and dr and not disp.get("fonte"):
+            resumo_disp = " · ".join("%s %s" % (r["robo"], pct_piso(r["percentual"]))
+                                     for r in dr)
     else:
         pct_disp = A_CONFIRMAR
         resumo_disp = detalhe_disp = "sem fonte no período"
@@ -513,8 +646,8 @@ def gerar(params, saida):
 
     montar_lista(achar(s[1], "Entregas"), v.get("entregas", []))
 
-    if horas is None or not custo:
-        nota = ("Horas e economia: falta o cliente informar o tempo manual "
+    if horas is None or economia is None:
+        nota =("Horas e economia: falta o cliente informar o tempo manual "
                 "médio por item e o custo/hora da equipe.")
     else:
         nota = ("Horas e economia estimadas com o tempo manual médio por item "
@@ -545,8 +678,11 @@ def gerar(params, saida):
     ass = g.get("assertividade")
     if isinstance(ass, (int, float)):
         ass = pct_piso(ass)
+    ar = [r for r in g.get("assertividade_por_robo") or [] if r.get("percentual") is not None]
     preencher_cartao(s[2], "Assertividade", ass or A_CONFIRMAR,
-                     "assertividade do robô", "exceção de negócio conta como acerto")
+                     "assertividade dos robôs" if varios else "assertividade do robô",
+                     " · ".join("%s %s" % (r["robo"], pct_piso(r["percentual"])) for r in ar)
+                     if varios and ar else "exceção de negócio conta como acerto")
 
     sla = cfg["grafico_sla"]
     total = sum(sla["chamados"])
@@ -576,6 +712,10 @@ def gerar(params, saida):
     print("  valor: volume=%d  horas=%s  disponibilidade=%s"
           % (volume, "—" if horas is None else milhar(horas), pct_disp))
 
+    if varios:
+        trocar_texto(_p0(s[3], "Subtitulo"),
+                     "O que fizemos para os robôs entregarem mais e falharem menos")
+
     # ------------------------- slides 4 e 5: colunas com tópicos numerados
     for idx, chave in ((3, "melhorias"), (4, "proximas_evolucoes")):
         bloco = cfg[chave]
@@ -595,7 +735,8 @@ def gerar(params, saida):
     if "valor" in papeis:
         if horas is not None and "valor" not in ocultar:
             slide_valor(papeis["valor"], itens, minutos, horas, custo,
-                        pct_disp, detalhe_disp, disp, estimado=bool(estimado))
+                        pct_disp, detalhe_disp, disp, estimado=bool(estimado),
+                        economia=economia, por_robo=v.get("por_robo") if varios else None)
         else:
             fora.append("valor")
     if "volume" in papeis:

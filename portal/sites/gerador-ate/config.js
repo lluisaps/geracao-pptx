@@ -49,7 +49,11 @@ module.exports = {
     repositorio: process.env.GERADOR_ATE_DIR || '',
     get claude() { return acharClaude(); },
     vault: process.env.GERADOR_ATE_VAULT || '',
-    pastaTrabalhos: process.env.GERADOR_ATE_JOBS || path.join(os.tmpdir(), 'gerador-ate'),
+    // caminho LONGO: no Windows o tmpdir vem abreviado (ADMINI~1), que não casa com as
+    // regras de permissão do agente e é barrado como "padrão de caminho suspeito"
+    pastaTrabalhos: process.env.GERADOR_ATE_JOBS || path.join((() => {
+        try { return require('fs').realpathSync.native(os.tmpdir()); } catch (_) { return os.tmpdir(); }
+    })(), 'gerador-ate'),
 
     // uma resposta do agente pode buscar banco, GLPI e gerar o deck
     timeoutRespostaMs: 15 * 60 * 1000,

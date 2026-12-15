@@ -106,10 +106,12 @@ todo `SELECT`. O ATE não mostra valor de contrato, mensalidade nem ROI; a
 máquina não tem a `ORACULO_ENC_KEY`; e ler por fora do app pularia a auditoria
 `LEITURA_SENSIVEL` do Oráculo.
 
-Cliente com mais de um robô faz o script listar as opções e parar: um ATE é de
-um robô só. Use `--robo <código>` ou, quando o mesmo código aparecer em mais de
-uma linha, `--robo <número da linha>`. Dois fluxos do mesmo robô em linhas
-separadas entram juntos com `--robo <linha>,<linha>`. `--sem-banco` pula execuções e GLPI e
+Cliente com mais de um robô faz o script listar as opções e parar. Use
+`--robo <código>` ou, quando o mesmo código aparecer em mais de uma linha,
+`--robo <número da linha>`. Dois fluxos do mesmo robô em linhas separadas
+entram juntos com `--robo <linha>,<linha>`. Para os robôs lado a lado num ATE
+só, `--robo todos` (ou `--robo ABC01+ABC02`): os números saem separados por
+robô, com o total do cliente. `--sem-banco` pula execuções e GLPI e
 monta só planilha e Oráculo, para conferir os textos antes de gastar consulta.
 
 **Nada de caminho fixo.** O projeto é onde o `montar.py` está; a planilha é a
@@ -273,9 +275,9 @@ de dois ou três dígitos. Não fixa o `R` inicial nem o tamanho, porque cada
 gerente numera a carteira do seu jeito.
 
 O normal é passar só o cliente. Quando ele tem mais de um robô, o `montar.py`
-lista as opções e para — ele não escolhe sozinho de propósito: o escopo do
-slide 2 descreve um robô específico, e somar dois daria um gráfico que não
-corresponde a texto nenhum. Aí você repete com `--robo <código>`, ou
+lista as opções e para — ele não escolhe sozinho de propósito: somar dois robôs
+num número só daria um gráfico que não corresponde a texto nenhum. Com
+`--robo todos` eles entram juntos, mas cada número sai separado por robô. Aí você repete com `--robo <código>`, ou
 `--robo <número da linha>` quando o mesmo código aparecer em mais de uma linha.
 
 Não existe descoberta pelo banco. A antiga (`vw_robo_cliente` →
